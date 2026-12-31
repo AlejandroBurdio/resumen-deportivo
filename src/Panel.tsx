@@ -6,6 +6,7 @@ import { escribeRuta, useRuta, VISTAS, type Vista } from './estado/ruta';
 import { BarraFiltros } from './ui/BarraFiltros';
 import { Limite } from './ui/Limite';
 import { Vacio } from './ui/Piezas';
+import { Actividades } from './vistas/Actividades';
 import { Records } from './vistas/Records';
 import { Resumen } from './vistas/Resumen';
 
@@ -67,7 +68,7 @@ export function Panel({ datos, cliente }: { datos: Datos; cliente: ClienteDatos 
         <Suspense fallback={<Vacio>Cargando…</Vacio>}>
           {id !== null ? (
             abierta ? (
-              <Ficha key={abierta.id} actividad={abierta} />
+              <Ficha key={abierta.id} actividad={abierta} cliente={cliente} />
             ) : (
               <Vacio>Esta actividad no está en los datos cargados.</Vacio>
             )
@@ -76,6 +77,7 @@ export function Panel({ datos, cliente }: { datos: Datos; cliente: ClienteDatos 
               <h1 className="oculto">{VISTAS[vista]}</h1>
               {vista === 'resumen' && <Resumen {...props} />}
               {vista === 'graficas' && <Graficas {...props} />}
+              {vista === 'actividades' && <Actividades {...props} />}
               {vista === 'records' && <Records {...props} />}
             </>
           )}

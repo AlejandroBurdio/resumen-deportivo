@@ -1,5 +1,7 @@
 import { BlobReader, configure, TextWriter, ZipReader, type FileEntry } from '@zip.js/zip.js';
 import { extraeActividades, reuneActividades } from './actividades';
+import type { DetalleFit } from './fit';
+import type { IndiceFit } from './indiceFit';
 import type { Registro } from './lectura';
 import type { Datos, Progreso } from './modelo';
 import { AcumuladorSalud } from './salud';
@@ -35,6 +37,8 @@ export function clasificaFichero(ruta: string): Clase | null {
 
 /** ZIP abierto. Solo se descomprime lo que se pide; el resto se queda en el Blob. */
 export class Exportacion {
+  private indice: Promise<IndiceFit> | null = null;
+
   private constructor(readonly entradas: ReadonlyMap<string, FileEntry>) {}
 
   static async abre(zip: Blob): Promise<Exportacion> {
@@ -60,6 +64,18 @@ export class Exportacion {
       },
     });
     return JSON.parse(contenido.replace(/^\uFEFF/, '')) as unknown;
+  }
+
+  /** Detalle del reloj para la actividad que empezó en ese instante UTC, o null si no está. */
+  async leeFit(inicioUtc: number, alProgresar?: (p: Progreso) => void): Promise<DetalleFit | null> {
+    // El decodificador FIT pesa: se carga la primera vez que hace falta.
+    this.indice ??= import('./indiceFit').then((m) => m.IndiceFit.crea(this.entradas.values(), alProgresar));
+    try {
+      return await (await this.indice).busca(inicioUtc);
+    } catch {
+      this.indice = null;
+      throw new ErrorImportacion('No se ha podido leer el registro del reloj.');
+    }
   }
 
   async importa(alProgresar: (p: Progreso) => void = () => undefined): Promise<Datos> {

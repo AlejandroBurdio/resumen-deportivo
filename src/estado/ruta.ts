@@ -5,6 +5,7 @@ export const VISTAS = {
   resumen: 'Resumen',
   graficas: 'Gráficas',
   records: 'Récords',
+  actividades: 'Actividades',
 } as const;
 export type Vista = keyof typeof VISTAS;
 

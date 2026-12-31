@@ -22,6 +22,8 @@ async function atiende(p: Peticion, alProgresar: (progreso: Progreso) => void): 
       abierta = nueva;
       return datos;
     }
+    case 'leeFit':
+      return actual().leeFit(p.entrada, alProgresar);
     case 'leeJson':
       return actual().leeJson(p.entrada);
   }

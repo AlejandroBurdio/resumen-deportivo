@@ -1,7 +1,9 @@
+import type { DetalleFit } from './fit';
 import type { Datos, Progreso } from './modelo';
 
 export interface Operaciones {
   importa: { entrada: Blob; salida: Datos };
+  leeFit: { entrada: number; salida: DetalleFit | null };
   leeJson: { entrada: string; salida: unknown };
 }
 export type Operacion = keyof Operaciones;

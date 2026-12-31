@@ -701,3 +701,136 @@ thead th {
 .record-titulo {
   font-size: 0.875rem;
 }
+
+.orden {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+[aria-sort] .orden {
+  color: var(--texto);
+}
+.paginas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+/* --- Actividades y ficha --- */
+.actividades {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.actividades > .boton {
+  justify-self: end;
+}
+.actividades .desplazable {
+  border-radius: 0.875rem;
+  background: var(--superficie);
+}
+.ficha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.ficha > header {
+  display: grid;
+  gap: 0.5rem;
+}
+.ficha h1 {
+  overflow-wrap: anywhere;
+}
+.ficha h1:focus {
+  outline: none;
+}
+.ficha .avisos {
+  margin: 0;
+}
+.metricas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 1rem 1.5rem;
+}
+.metricas dt,
+.lecturas dt {
+  font-size: 0.8125rem;
+  color: var(--texto-suave);
+}
+.metricas dd {
+  font-size: 1.1875rem;
+  font-weight: 650;
+}
+.metricas dd.nota {
+  font-weight: 400;
+}
+.registro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+@media (min-width: 60rem) {
+  .registro {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  }
+}
+.recorrido {
+  width: 100%;
+  max-height: 28rem;
+}
+.recorrido path {
+  fill: none;
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.recorrido-inicio {
+  fill: var(--superficie);
+  stroke: var(--texto);
+  stroke-width: 2.5;
+}
+.recorrido-cursor {
+  fill: var(--texto);
+  stroke: var(--superficie);
+  stroke-width: 3;
+}
+.lecturas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.lecturas dd {
+  font-weight: 650;
+}
+.apiladas {
+  position: relative;
+}
+.apiladas > .nota {
+  position: absolute;
+  left: 0;
+}
+input[type='range'] {
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--texto);
+}
+.zonas li {
+  grid-template-columns: 12.5rem 1fr 7rem;
+}
+@media (max-width: 30rem) {
+  .zonas li {
+    grid-template-columns: 1fr auto;
+  }
+}
+.originales {
+  max-height: 30rem;
+}
+.originales td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

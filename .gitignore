@@ -1,0 +1,22 @@
+# Datos personales: nunca al repositorio
+*.zip
+*.fit
+DI_CONNECT/
+datos-privados/
+.env*
+
+# Dependencias y resultados
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+*.log
+
+# Editor y sistema
+.vscode/
+.idea/
+.claude/
+.DS_Store
+Thumbs.db

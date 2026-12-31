@@ -1,0 +1,109 @@
+# Resumen deportivo
+
+Panel interactivo con el resumen anual de tus datos de Garmin Connect. Arrastras el ZIP de «Exportar tus datos» y ves tus entrenos, tus récords y tu salud.
+
+**[Abrir el panel](https://alejandroburdio.github.io/resumen-deportivo/)**. Si aún no tienes tu exportación, pulsa «Ver demo».
+
+Proyecto independiente, no afiliado a Garmin.
+
+## Privacidad
+
+- El ZIP se lee en tu navegador y nunca se sube. No hay servidor, cuentas, analítica ni cookies.
+- La política de seguridad de la página (`connect-src 'self'`) impide que el código, incluido el worker que lee tus datos, se conecte a otros dominios.
+- Los filtros se guardan en la parte de la URL que va detrás de `#`, que el navegador no envía al servidor. Ten en cuenta que, si compartes el enlace, compartes también el texto que hayas buscado.
+- Guardar los datos en el navegador es opcional y está desactivado. «Borrar mis datos» elimina lo guardado.
+- El recorrido se dibuja sin mapa de fondo, para no pedir a nadie los mapas de tu zona.
+- La web está alojada en GitHub Pages: GitHub recibe las visitas a la página, como cualquier alojamiento, pero no tus datos.
+
+## Cómo pedir tu exportación
+
+1. Entra en la [gestión de datos de tu cuenta de Garmin](https://www.garmin.com/account/datamanagement/).
+2. Elige «Exportar tus datos» y confirma la solicitud.
+3. Espera el correo con el enlace de descarga. Puede tardar varios días.
+4. Arrastra el ZIP al panel, sin descomprimirlo.
+
+## Qué incluye
+
+- **Resumen:** totales, racha más larga, comparación con el mismo periodo del año anterior y una esfera con todos los días del año.
+- **Gráficas y récords:** evolución mensual, reparto por deporte, horarios y progreso.
+- **Actividades:** tabla ordenable, exportación a CSV y ficha con recorrido, pulso, ritmo, altitud, zonas y vueltas.
+- **Salud:** sueño, pulso en reposo, estrés, Body Battery, HRV y pasos.
+- **Explorador:** todos los JSON del ZIP, también los que el panel no interpreta.
+
+Los filtros de año, fechas, deporte, distancia, duración, pulso y texto están siempre a mano.
+
+## Desarrollo
+
+Necesitas Node 22.18 o posterior.
+
+```bash
+npm install
+npm run dev
+```
+
+| Orden | Qué hace |
+| --- | --- |
+| `npm run build` | Compila en `dist/` y genera la exportación de ejemplo |
+| `npm run lint` y `npm run typecheck` | Revisan el código |
+| `npm test` | Tests unitarios y de importación |
+| `npm run e2e` | Pruebas de navegador en Chromium |
+| `npm run e2e:todos` | Las mismas en Chromium, Firefox y WebKit |
+| `npm run privacidad` | Falla si git sigue algún ZIP, FIT u otro fichero personal |
+
+Antes de la primera prueba de navegador, ejecuta `npx playwright install`.
+
+### Estructura
+
+| Carpeta | Contenido |
+| --- | --- |
+| `src/datos/` | Lectura del ZIP y de los FIT, conversión de unidades y worker |
+| `src/calculo/` | Totales, récords, series y tablas, sin interfaz |
+| `src/estado/` | Filtros y URL |
+| `src/ui/` y `src/vistas/` | Componentes y pantallas |
+| `demo/` | Generador de un año inventado con el formato de Garmin |
+| `tests/` y `e2e/` | Pruebas de integración y de navegador |
+
+La demo no está en el repositorio: se genera al compilar y pasa por el mismo parser que un ZIP real.
+
+### Unidades
+
+Garmin no documenta las unidades de `summarizedActivities`. Las conversiones están en `src/datos/unidades.ts`:
+
+| Campo | Conversión |
+| --- | --- |
+| `distance`, `elevationGain`, `elevationLoss` | cm → m, ÷ 100 |
+| `duration`, `movingDuration`, `elapsedDuration` | ms → s, ÷ 1000 |
+| `avgSpeed`, `maxSpeed` | × 10 → m/s |
+| `calories` | kJ → kcal, ÷ 4,19 |
+
+Al importar se comprueba que la distancia y la duración cuadren con la velocidad media. Si no cuadran, el panel avisa.
+
+### Datos reales
+
+No subas nunca datos reales. `.gitignore` excluye los ZIP, los FIT, `DI_CONNECT/`, `datos-privados/` y `.env*`. Si necesitas probar con una exportación tuya, déjala en `datos-privados/`.
+
+## Despliegue
+
+Cada cambio en `main` pasa lint, tipos, tests y pruebas de navegador. Si todo va bien, `.github/workflows/publicar.yml` lo publica en GitHub Pages. En **Settings → Pages**, el origen debe ser **GitHub Actions**.
+
+La web se sirve desde una subruta, `/resumen-deportivo/`. La fija la variable `BASE_PATH`, que el workflow toma del nombre del repositorio.
+
+### Usar un dominio propio
+
+Todavía no está configurado. Estos son los pasos, con `deporte.ejemplo.com` como ejemplo:
+
+1. **Verifica el dominio.** En los ajustes de tu cuenta de GitHub, entra en **Pages → Add a domain** y crea el registro TXT que te indique. Evita que otra persona pueda usarlo en su propio repositorio.
+2. **Indica el dominio.** En el repositorio, ve a **Settings → Pages → Custom domain**, escríbelo y guarda. Al publicar con GitHub Actions no hace falta un fichero `CNAME`: GitHub lo ignora y usa este ajuste.
+3. **Configura el DNS** con tu proveedor:
+   - Para un subdominio, un registro `CNAME` de `deporte` a `alejandroburdio.github.io`, sin el nombre del repositorio.
+   - Para el dominio raíz (`ejemplo.com`), registros `A` a `185.199.108.153`, `185.199.109.153`, `185.199.110.153` y `185.199.111.153`. Comprueba antes que siguen vigentes en la [documentación de GitHub](https://docs.github.com/es/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site).
+4. **Cambia el `base`.** El dominio propio sirve la web desde la raíz. En `.github/workflows/publicar.yml`, pon `BASE_PATH: /` y sube el cambio. Sin este paso la página se verá en blanco.
+5. **Activa HTTPS.** Cuando GitHub haya emitido el certificado, marca **Enforce HTTPS** en **Settings → Pages**. Puede tardar hasta 24 horas.
+
+Los datos que alguien haya guardado en su navegador pertenecen a la dirección antigua: en la nueva tendrá que volver a abrir su ZIP.
+
+## Licencias
+
+El código de este repositorio no tiene todavía una licencia de uso.
+
+Librerías incluidas en la web: React (MIT), Apache ECharts (Apache 2.0), zip.js (BSD de 3 cláusulas), Dexie (Apache 2.0) y la tipografía Archivo (OFL 1.1). Los ficheros FIT se leen con el [SDK de FIT para JavaScript](https://github.com/garmin/fit-javascript-sdk), sujeto a la licencia del protocolo FIT de Garmin, que no es de código abierto.

@@ -23,7 +23,8 @@ export default defineConfig({
   ],
   // Se prueba el build, no el servidor de desarrollo: es el que lleva la CSP.
   webServer: {
-    command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${PUERTO} --strictPort`,
+    // Con --bypass-lock convive con una vista previa abierta en otro puerto.
+    command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${PUERTO} --strictPort --bypass-lock`,
     url: `http://127.0.0.1:${PUERTO}/resumen-deportivo/`,
     reuseExistingServer: false,
     timeout: 120_000,

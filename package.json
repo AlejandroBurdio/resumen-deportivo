@@ -16,6 +16,8 @@
     "privacidad": "node scripts/comprobar-privacidad.mjs"
   },
   "dependencies": {
+    "@garmin/fitsdk": "^21.225.0",
+    "@zip.js/zip.js": "^2.33.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

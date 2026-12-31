@@ -16,13 +16,16 @@
     "privacidad": "node scripts/comprobar-privacidad.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.2",
     "@garmin/fitsdk": "^21.225.0",
     "@zip.js/zip.js": "^2.33.0",
+    "echarts": "^6.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.5",

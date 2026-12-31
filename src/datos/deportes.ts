@@ -1,9 +1,10 @@
+/** El orden es el de apilado en las gráficas: separa los colores que se confunden con daltonismo. */
 export const DEPORTES = {
-  carrera: 'Carrera',
-  trail: 'Trail',
-  ciclismo: 'Ciclismo',
   natacion: 'Natación',
+  carrera: 'Carrera',
+  ciclismo: 'Ciclismo',
   senderismo: 'Senderismo',
+  trail: 'Trail',
   paseo: 'Caminar',
   fuerza: 'Fuerza y gimnasio',
   otros: 'Otros',

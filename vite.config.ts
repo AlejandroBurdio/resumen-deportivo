@@ -8,7 +8,7 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/resumen-deportivo/',
   plugins: [react(), pluginCsp(), pluginDemo()],
   // Todo en ficheros propios: nada incrustado como data: o en línea.
-  build: { assetsInlineLimit: 0 },
+  build: { chunkSizeWarningLimit: 700, assetsInlineLimit: 0, cssTarget: ['chrome123', 'firefox120', 'safari17.5'] },
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.ts'],
     environment: 'node',

@@ -18,6 +18,8 @@ export default tseslint.config(
     extends: [jsxA11y.flatConfigs.strict, reactHooks.configs.flat.recommended],
     languageOptions: { globals: globals.browser },
     rules: {
+      // Una zona con desplazamiento debe poder recibir el foco para moverla con el teclado.
+      'jsx-a11y/no-noninteractive-tabindex': ['error', { roles: ['region'] }],
       // Los textos del ZIP se muestran siempre como texto, nunca como HTML.
       'no-restricted-syntax': [
         'error',

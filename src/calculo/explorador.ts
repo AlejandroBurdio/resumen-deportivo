@@ -41,11 +41,13 @@ export function colecciones(json: unknown): Coleccion[] {
   return [...encontradas].map(([camino, filas]) => ({ camino, filas }));
 }
 
-/** La más externa con varios registros; si no hay, la más larga. */
+/** Registros que solo contienen listas, como [{ summarizedActivitiesExport: [...] }]. */
+const esEnvoltorio = ({ filas }: Coleccion) => filas.every((f) => Object.values(f).every(Array.isArray));
+
+/** La colección más externa con varios registros o, si no hay, la más externa con datos propios. */
 export function principal(lista: readonly Coleccion[]): Coleccion | undefined {
-  return (
-    lista.find((c) => c.filas.length > 1) ?? [...lista].sort((a, b) => b.filas.length - a.filas.length)[0]
-  );
+  const conDatos = lista.filter((c) => !esEnvoltorio(c));
+  return conDatos.find((c) => c.filas.length > 1) ?? conDatos[0] ?? lista[0];
 }
 
 export function columnasDe(filas: readonly Registro[]): string[] {

@@ -1,7 +1,7 @@
 import { BlobReader, configure, TextWriter, ZipReader, type FileEntry } from '@zip.js/zip.js';
 import { extraeActividades, reuneActividades } from './actividades';
 import type { DetalleFit } from './fit';
-import type { IndiceFit } from './indiceFit';
+import { IndiceFit } from './indiceFit';
 import type { Registro } from './lectura';
 import type { Datos, Progreso } from './modelo';
 import { AcumuladorSalud } from './salud';
@@ -68,8 +68,7 @@ export class Exportacion {
 
   /** Detalle del reloj para la actividad que empezó en ese instante UTC, o null si no está. */
   async leeFit(inicioUtc: number, alProgresar?: (p: Progreso) => void): Promise<DetalleFit | null> {
-    // El decodificador FIT pesa: se carga la primera vez que hace falta.
-    this.indice ??= import('./indiceFit').then((m) => m.IndiceFit.crea(this.entradas.values(), alProgresar));
+    this.indice ??= IndiceFit.crea(this.entradas.values(), alProgresar);
     try {
       return await (await this.indice).busca(inicioUtc);
     } catch {

@@ -65,6 +65,11 @@ describe('explorador', () => {
     expect(columnasDe(c[1]?.filas ?? [])).toEqual(['x', 'y']);
   });
 
+  it('no elige el envoltorio aunque solo haya un registro', () => {
+    expect(principal(colecciones([{ lista: [{ x: 1 }] }]))?.camino).toBe('lista');
+    expect(principal(colecciones([{ x: 1, lista: [{ y: 1 }] }]))?.camino).toBe('');
+  });
+
   it('admite cualquier JSON', () => {
     expect(principal(colecciones({ a: 1 }))?.filas).toEqual([{ a: 1 }]);
     expect(principal(colecciones([1, 'b']))?.filas).toEqual([{ valor: 1 }, { valor: 'b' }]);

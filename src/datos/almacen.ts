@@ -2,7 +2,7 @@ import { Dexie, type EntityTable } from 'dexie';
 
 interface Guardado {
   id: 'zip';
-  zip: Blob;
+  zip: Blob | ArrayBuffer;
 }
 
 const NOMBRE = 'resumen-deportivo';
@@ -21,7 +21,12 @@ function abre() {
 export async function guardaZip(zip: Blob): Promise<void> {
   const db = abre();
   try {
-    await db.ficheros.put({ id: 'zip', zip });
+    try {
+      await db.ficheros.put({ id: 'zip', zip });
+    } catch {
+      // Safari en modo privado no admite Blob en IndexedDB, pero sí sus bytes.
+      await db.ficheros.put({ id: 'zip', zip: await zip.arrayBuffer() });
+    }
   } finally {
     db.close();
   }
@@ -33,7 +38,8 @@ export async function recuperaZip(): Promise<Blob | null> {
     if (!(await Dexie.exists(NOMBRE))) return null;
     const db = abre();
     try {
-      return (await db.ficheros.get('zip'))?.zip ?? null;
+      const zip = (await db.ficheros.get('zip'))?.zip;
+      return zip instanceof ArrayBuffer ? new Blob([zip]) : (zip ?? null);
     } finally {
       db.close();
     }

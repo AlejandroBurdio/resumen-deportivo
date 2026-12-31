@@ -62,12 +62,14 @@ export function App() {
 
   const alternaGuardado = async (activar: boolean) => {
     if (!abierto) return;
+    // La casilla responde al momento; si falla, vuelve atrás.
+    setGuardado(activar);
     try {
       if (activar) await guardaZip(abierto.zip);
       else await borraTodo();
-      setGuardado(activar);
       setMensaje(activar ? 'Datos guardados en este navegador.' : 'Los datos ya no están guardados.');
     } catch {
+      setGuardado(!activar);
       setMensaje(
         activar
           ? 'No se han podido guardar: el navegador no lo permite o no queda espacio.'

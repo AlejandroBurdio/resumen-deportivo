@@ -1,3 +1,4 @@
+import urlWorker from './worker?worker&url';
 import type { Progreso } from './modelo';
 import type { Operacion, Operaciones, Respuesta } from './protocolo';
 
@@ -7,9 +8,29 @@ interface Pendiente {
   alProgresar: ((p: Progreso) => void) | undefined;
 }
 
+/**
+ * Un worker cargado desde su URL no hereda la CSP de la página, y GitHub Pages
+ * no permite enviarla en cabeceras. Uno creado desde un blob sí la hereda: así
+ * `connect-src 'self'` protege también al código que lee los datos.
+ */
+function creaWorker(): Worker {
+  const codigo = `import ${JSON.stringify(new URL(urlWorker, window.location.href).href)};`;
+  const url = URL.createObjectURL(new Blob([codigo], { type: 'text/javascript' }));
+  const worker = new Worker(url, { type: 'module' });
+  // El navegador ya no necesita la URL cuando llega la primera respuesta.
+  worker.addEventListener(
+    'message',
+    () => {
+      URL.revokeObjectURL(url);
+    },
+    { once: true },
+  );
+  return worker;
+}
+
 /** Habla con el worker que tiene el ZIP abierto. */
 export class ClienteDatos {
-  private readonly worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+  private readonly worker = creaWorker();
   private readonly pendientes = new Map<number, Pendiente>();
   private siguiente = 0;
 

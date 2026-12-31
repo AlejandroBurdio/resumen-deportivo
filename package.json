@@ -19,6 +19,7 @@
     "@fontsource-variable/archivo": "^6.0.2",
     "@garmin/fitsdk": "^21.225.0",
     "@zip.js/zip.js": "^2.33.0",
+    "dexie": "^4.4.7",
     "echarts": "^6.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

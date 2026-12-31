@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { borraTodo, guardaZip, recuperaZip } from './datos/almacen';
 import { ClienteDatos } from './datos/cliente';
 import type { Datos } from './datos/modelo';
+import { limpiaFiltros } from './estado/ruta';
 import { Panel } from './Panel';
 import { cambiaTema, useTema } from './ui/tema';
 import { Inicio, type Carga } from './vistas/Inicio';
@@ -9,33 +11,31 @@ interface Abierto {
   datos: Datos;
   cliente: ClienteDatos;
   esDemo: boolean;
+  zip: Blob;
 }
 
 export function App() {
   const [abierto, setAbierto] = useState<Abierto | null>(null);
   const [carga, setCarga] = useState<Carga>({ fase: 'espera' });
   const enCurso = useRef<ClienteDatos | null>(null);
+  const [guardado, setGuardado] = useState(false);
+  const [mensaje, setMensaje] = useState('');
   const tema = useTema();
-
-  useEffect(
-    () => () => {
-      enCurso.current?.cierra();
-    },
-    [],
-  );
 
   const importa = useCallback(async (origen: () => Promise<Blob>, esDemo: boolean) => {
     enCurso.current?.cierra();
     const cliente = new ClienteDatos();
     enCurso.current = cliente;
     const vigente = () => enCurso.current === cliente;
+    setMensaje('');
     setCarga({ fase: 'leyendo', progreso: { fraccion: 0, mensaje: 'Abriendo el ZIP' } });
     try {
-      const datos = await cliente.pide('importa', await origen(), (progreso) => {
+      const zip = await origen();
+      const datos = await cliente.pide('importa', zip, (progreso) => {
         if (vigente()) setCarga({ fase: 'leyendo', progreso });
       });
       if (!vigente()) return;
-      setAbierto({ datos, cliente, esDemo });
+      setAbierto({ datos, cliente, esDemo, zip });
       setCarga({ fase: 'espera' });
     } catch (error) {
       if (!vigente()) return;
@@ -45,12 +45,56 @@ export function App() {
     }
   }, []);
 
+  // Si en otra visita se activó el guardado, se abre directamente.
+  useEffect(() => {
+    let vigente = true;
+    void recuperaZip().then((zip) => {
+      if (!vigente || !zip || enCurso.current) return;
+      setGuardado(true);
+      void importa(() => Promise.resolve(zip), false);
+    });
+    return () => {
+      vigente = false;
+      enCurso.current?.cierra();
+      enCurso.current = null;
+    };
+  }, [importa]);
+
+  const alternaGuardado = async (activar: boolean) => {
+    if (!abierto) return;
+    try {
+      if (activar) await guardaZip(abierto.zip);
+      else await borraTodo();
+      setGuardado(activar);
+      setMensaje(activar ? 'Datos guardados en este navegador.' : 'Los datos ya no están guardados.');
+    } catch {
+      setMensaje(
+        activar
+          ? 'No se han podido guardar: el navegador no lo permite o no queda espacio.'
+          : 'No se han podido borrar los datos guardados. Cierra las demás pestañas de esta web y vuelve a intentarlo.',
+      );
+    }
+  };
+
+  const borra = async () => {
+    try {
+      await borraTodo();
+    } catch {
+      setMensaje('No se han podido borrar los datos guardados. Cierra las demás pestañas de esta web y vuelve a intentarlo.');
+      return;
+    }
+    setGuardado(false);
+    cierra();
+    limpiaFiltros();
+    setMensaje('Tus datos se han borrado de este navegador.');
+  };
+
   const cierra = () => {
     enCurso.current?.cierra();
     enCurso.current = null;
     setAbierto(null);
     setCarga({ fase: 'espera' });
-    history.replaceState(null, '', window.location.pathname);
+    window.location.hash = '#/resumen';
   };
 
   const verDemo = () =>
@@ -68,6 +112,12 @@ export function App() {
         </a>
         {abierto?.esDemo && <span className="etiqueta">Datos de ejemplo</span>}
         <div className="cabecera-botones">
+          {abierto && !abierto.esDemo && (
+            <label className="casilla">
+              <input type="checkbox" checked={guardado} onChange={(e) => void alternaGuardado(e.target.checked)} />
+              Guardar en este navegador
+            </label>
+          )}
           <button
             type="button"
             className="boton suave"
@@ -77,13 +127,21 @@ export function App() {
           >
             {tema === 'oscuro' ? 'Modo claro' : 'Modo oscuro'}
           </button>
-          {abierto && (
+          {abierto?.esDemo && (
             <button type="button" className="boton suave" onClick={cierra}>
-              {abierto.esDemo ? 'Salir de la demo' : 'Cerrar mis datos'}
+              Salir de la demo
+            </button>
+          )}
+          {((abierto && !abierto.esDemo) || guardado) && (
+            <button type="button" className="boton suave" onClick={() => void borra()}>
+              Borrar mis datos
             </button>
           )}
         </div>
       </header>
+      <p className="mensaje" role="status">
+        {mensaje}
+      </p>
       {abierto ? (
         <Panel datos={abierto.datos} cliente={abierto.cliente} />
       ) : (

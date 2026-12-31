@@ -7,17 +7,20 @@ import { BarraFiltros } from './ui/BarraFiltros';
 import { Limite } from './ui/Limite';
 import { Vacio } from './ui/Piezas';
 import { Actividades } from './vistas/Actividades';
+import { Explorador } from './vistas/Explorador';
 import { Records } from './vistas/Records';
 import { Resumen } from './vistas/Resumen';
 
 const cargaGraficas = () => import('./vistas/Graficas');
 const cargaFicha = () => import('./vistas/Ficha');
+const cargaSalud = () => import('./vistas/Salud');
 const Graficas = lazy(cargaGraficas);
 const Ficha = lazy(cargaFicha);
+const Salud = lazy(cargaSalud);
 
 /** Trae ya las secciones diferidas: así siguen disponibles aunque se publique otra versión o falle la red. */
 function precarga(): void {
-  void Promise.allSettled([cargaGraficas(), cargaFicha()]);
+  void Promise.allSettled([cargaGraficas(), cargaFicha(), cargaSalud()]);
 }
 
 export function Panel({ datos, cliente }: { datos: Datos; cliente: ClienteDatos }) {
@@ -78,6 +81,8 @@ export function Panel({ datos, cliente }: { datos: Datos; cliente: ClienteDatos 
               {vista === 'resumen' && <Resumen {...props} />}
               {vista === 'graficas' && <Graficas {...props} />}
               {vista === 'actividades' && <Actividades {...props} />}
+              {vista === 'salud' && <Salud {...props} />}
+              {vista === 'explorador' && <Explorador {...props} />}
               {vista === 'records' && <Records {...props} />}
             </>
           )}

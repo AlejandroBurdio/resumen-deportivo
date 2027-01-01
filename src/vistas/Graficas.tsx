@@ -1,8 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
+  acumulado,
   CLAVES_METRICA,
+  diasDelMes,
+  limitesMes,
   mediaMovil,
   mesesDe,
+  mesUnico,
   METRICAS,
   porDiaYHora,
   porMesYDeporte,
@@ -11,13 +15,15 @@ import {
 } from '../calculo/resumen';
 import { DEPORTES, type ClaveDeporte } from '../datos/deportes';
 import type { Actividad } from '../datos/modelo';
-import { deportesDe } from '../estado/filtros';
+import { deportesDe, filtra, type Filtros } from '../estado/filtros';
+import { cambiaFiltros, escribeRuta, useRuta } from '../estado/ruta';
 import {
   con,
   DIAS_SEMANA,
   escribeVelocidad,
   fechaCorta,
   MESES,
+  NOMBRES_MES,
   modoVelocidad,
   num,
   reloj,
@@ -25,22 +31,50 @@ import {
   valorVelocidad,
 } from '../formato';
 import { colorDeporte } from '../ui/colores';
+import type { EChartsType } from 'echarts/core';
 import { aviso, eje, Grafica, TablaDatos, type Color } from '../ui/Grafica';
-import { Leyenda, Marca, Panel, Selector, Vacio } from '../ui/Piezas';
+import { Leyenda, Marca, Panel, Segmentos, Selector, Vacio } from '../ui/Piezas';
 import type { PropsVista } from './tipos';
 
 const escribeMetrica = (v: number | null, m: ClaveMetrica) =>
   METRICAS[m].unidad ? con(v, METRICAS[m].unidad, METRICAS[m].decimales) : num(v);
 
+/** Nombre de un mes AAAA-MM o de un día AAAA-MM-DD. */
 function nombreMes(mes: string, conAnio: boolean): string {
+  if (mes.length > 7) return conAnio ? fechaCorta(Date.parse(mes)) : String(Number(mes.slice(8)));
   const nombre = MESES[Number(mes.slice(5)) - 1] ?? mes;
   return conAnio ? `${nombre} ${mes.slice(2, 4)}` : nombre;
 }
 
-function Mensual({ actividades, anio, metrica }: { actividades: Actividad[]; anio: number | 'todos'; metrica: ClaveMetrica }) {
+function Mensual({ actividades, anio, mes, metrica }: { actividades: Actividad[]; anio: number | 'todos'; mes: string | null; metrica: ClaveMetrica }) {
   const deportes = useMemo(() => deportesDe(actividades), [actividades]);
-  const meses = useMemo(() => mesesDe(actividades, anio), [actividades, anio]);
+  const meses = useMemo(() => (mes === null ? mesesDe(actividades, anio) : diasDelMes(mes)), [actividades, anio, mes]);
   const valores = useMemo(() => porMesYDeporte(actividades, metrica, meses), [actividades, metrica, meses]);
+
+  /** Última serie con datos de cada columna: la única con las esquinas redondeadas. */
+  const cima = useMemo(
+    () => meses.map((_, i) => deportes.findLastIndex((d) => (valores.get(d)?.[i] ?? 0) > 0)),
+    [deportes, meses, valores],
+  );
+
+  // Pulsar en cualquier punto de la columna abre ese mes, día a día.
+  const alCrear = useCallback(
+    (g: EChartsType) => {
+      if (mes !== null) return undefined;
+      const zr = g.getZr();
+      const alPulsar = (e: { offsetX: number; offsetY: number }) => {
+        const punto = [e.offsetX, e.offsetY];
+        if (!g.containPixel('grid', punto)) return;
+        const elegido = meses[Math.round(g.convertFromPixel('grid', punto)[0] ?? -1)];
+        if (elegido) cambiaFiltros({ anio: Number(elegido.slice(0, 4)), ...limitesMes(elegido) }, true);
+      };
+      zr.on('click', alPulsar);
+      return () => {
+        zr.off('click', alPulsar);
+      };
+    },
+    [mes, meses],
+  );
 
   const opcion = useCallback(
     (color: Color) => ({
@@ -57,31 +91,142 @@ function Mensual({ actividades, anio, metrica }: { actividades: Actividad[]; ani
             const v = valores.get(d)?.[i] ?? null;
             return v === null ? [] : [`${DEPORTES[d]}: ${escribeMetrica(v, metrica)}`];
           });
-          return [nombreMes(meses[i] ?? '', true), ...(lineas.length > 0 ? lineas : [SIN_DATOS])].join('\n');
+          const hay = deportes.flatMap((d) => valores.get(d)?.[i] ?? []);
+          const total = hay.length > 1 ? [`Total: ${escribeMetrica(hay.reduce((a, b) => a + b, 0), metrica)}`] : [];
+          return [nombreMes(meses[i] ?? '', true), ...(lineas.length > 0 ? lineas : [SIN_DATOS]), ...total].join('\n');
         },
       },
-      series: deportes.map((d) => ({
+      series: deportes.map((d, s) => ({
+        id: d,
         type: 'bar',
+        emphasis: { focus: 'series' },
+        animationDelay: (i: number) => i * 30,
         name: DEPORTES[d],
         stack: 'total',
-        barMaxWidth: 36,
-        data: valores.get(d),
-        itemStyle: { color: color(d), borderColor: color('superficie'), borderWidth: 1, borderRadius: 3 },
+        barMaxWidth: 52,
+        barCategoryGap: '28%',
+        data: valores.get(d)?.map((value, i) => ({
+          value,
+          itemStyle: { borderRadius: cima[i] === s ? [10, 10, 0, 0] : 0 },
+        })),
+        itemStyle: { color: color(d), borderColor: color('superficie'), borderWidth: 1.5 },
       })),
     }),
-    [anio, deportes, meses, metrica, valores],
+    [anio, cima, deportes, meses, metrica, valores],
   );
 
   return (
     <>
       <Leyenda deportes={deportes} />
-      <Grafica etiqueta={`${METRICAS[metrica].nombre} por mes y deporte`} opcion={opcion} alto={320} />
+      <Grafica
+        etiqueta={`${METRICAS[metrica].nombre} por ${mes === null ? 'mes' : 'día'} y deporte`}
+        opcion={opcion}
+        alto={340}
+        alCrear={alCrear}
+      />
       <TablaDatos
         titulo={`${METRICAS[metrica].nombre} por mes y deporte`}
-        columnas={['Mes', ...deportes.map((d) => DEPORTES[d])]}
+        columnas={[mes === null ? 'Mes' : 'Día', ...deportes.map((d) => DEPORTES[d])]}
         filas={meses.map((m, i) => [
           nombreMes(m, true),
           ...deportes.map((d) => escribeMetrica(valores.get(d)?.[i] ?? null, metrica)),
+        ])}
+      />
+    </>
+  );
+}
+
+/** Curva del total que llevas cada día, con el año anterior de fondo si lo hay. */
+function Acumulado({ datos, filtros, metrica }: { datos: Actividad[]; filtros: Filtros & { anio: number }; metrica: ClaveMetrica }) {
+  const { anio } = filtros;
+  const [suyo, previo] = useMemo(
+    () =>
+      [anio, anio - 1].map((a) =>
+        acumulado(filtra(datos, { ...filtros, anio: a, desde: null, hasta: null }), metrica, a),
+      ) as [number[], number[]],
+    [anio, datos, filtros, metrica],
+  );
+  const opcion = useCallback(
+    (color: Color) => {
+      const dia = (i: number) => Date.UTC(anio, 0, 1 + i);
+      const linea = (id: string, valores: number[], tono: string) => ({
+        id,
+        type: 'line',
+        showSymbol: false,
+        // La curva avanza a saltos: así no se dibuja un total que no existió.
+        step: 'end',
+        lineStyle: { width: id === 'suyo' ? 3.5 : 2, color: color(tono), cap: 'round' },
+        itemStyle: { color: color(tono) },
+        data: valores.map((v, i) => [dia(i), v]),
+      });
+      return {
+        grid: { left: 8, right: 16, top: 16, bottom: 4, containLabel: true },
+        xAxis: {
+          type: 'time',
+          min: dia(0),
+          max: Date.UTC(anio, 11, 31),
+          ...eje(color),
+          splitLine: { show: false },
+          axisLabel: { ...eje(color).axisLabel, formatter: (v: number) => MESES[new Date(v).getUTCMonth()] ?? '' },
+        },
+        yAxis: { type: 'value', ...eje(color), axisLabel: { ...eje(color).axisLabel, formatter: (v: number) => num(v) } },
+        tooltip: {
+          ...aviso(color),
+          trigger: 'axis',
+          formatter: (puntos: { dataIndex: number }[]) => {
+            const i = puntos[0]?.dataIndex ?? 0;
+            const escribe = (a: number, v: number[]) =>
+              v[i] === undefined ? [] : [`${a}: ${escribeMetrica(v[i], metrica)}`];
+            return [fechaCorta(dia(i)).slice(0, 5), ...escribe(anio, suyo), ...escribe(anio - 1, previo)].join('\n');
+          },
+        },
+        series: [
+          ...(previo.length > 0 ? [linea('previo', previo, 'borde')] : []),
+          {
+            ...linea('suyo', suyo, 'dato'),
+            areaStyle: {
+              color: {
+                type: 'linear',
+                x: 0,
+                y: 0,
+                x2: 0,
+                y2: 1,
+                colorStops: [
+                  { offset: 0, color: color('dato-suave') },
+                  { offset: 1, color: color('dato-nada') },
+                ],
+              },
+            },
+          },
+        ],
+      };
+    },
+    [anio, metrica, previo, suyo],
+  );
+  if (suyo.length === 0) return <Vacio>Ninguna actividad cumple estos filtros.</Vacio>;
+  const finDeMes = (v: number[], m: number) => v[Math.round((Date.UTC(anio, m + 1, 0) - Date.UTC(anio, 0, 1)) / 86_400_000)] ?? null;
+  return (
+    <>
+      {previo.length > 0 && (
+        <ul className="leyenda">
+          <li>
+            <span className="marca" style={{ background: 'var(--dato)' }} aria-hidden="true" />
+            {anio}
+          </li>
+          <li>
+            <span className="marca" style={{ background: 'var(--borde)' }} aria-hidden="true" />
+            {anio - 1}
+          </li>
+        </ul>
+      )}
+      <Grafica etiqueta={`${METRICAS[metrica].nombre}, total acumulado en ${anio}`} opcion={opcion} alto={280} />
+      <TablaDatos
+        titulo="Total a fin de mes"
+        columnas={['Hasta fin de', String(anio), ...(previo.length > 0 ? [String(anio - 1)] : [])]}
+        filas={MESES.map((m, i) => [
+          m,
+          escribeMetrica(finDeMes(suyo, i), metrica),
+          ...(previo.length > 0 ? [escribeMetrica(finDeMes(previo, i), metrica)] : []),
         ])}
       />
     </>
@@ -130,7 +275,7 @@ function Calor({ actividades }: { actividades: Actividad[] }) {
         {
           type: 'heatmap',
           data: tabla.flatMap((fila, d) => fila.flatMap((n, h) => (n > 0 ? [[h, d, n]] : []))),
-          itemStyle: { borderColor: color('superficie'), borderWidth: 2, borderRadius: 4 },
+          itemStyle: { borderColor: color('superficie'), borderWidth: 3, borderRadius: 7 },
         },
       ],
     }),
@@ -138,7 +283,7 @@ function Calor({ actividades }: { actividades: Actividad[] }) {
   );
   return (
     <>
-      <Grafica etiqueta="Número de actividades por día de la semana y hora de inicio" opcion={opcion} alto={250} />
+      <Grafica etiqueta="Número de actividades por día de la semana y hora de inicio" opcion={opcion} alto={270} />
       <p className="escala">
         <span>1</span>
         <span className="escala-color" aria-hidden="true" />
@@ -210,6 +355,23 @@ function Progreso({ actividades, deporte, clave }: { actividades: Actividad[]; d
   );
   const media = useMemo(() => mediaMovil(puntos.map((p) => p.v), 5), [puntos]);
 
+  const corto = (puntos.at(-1)?.a.inicioLocal ?? 0) - (puntos[0]?.a.inicioLocal ?? 0) < 62 * 86_400_000;
+  const { filtros: crudos } = useRuta();
+  // Pulsar cerca de un punto abre la ficha de esa actividad.
+  const alCrear = useCallback(
+    (g: EChartsType) => {
+      const alPulsar = (e: { seriesType?: string; dataIndex?: number }) => {
+        const p = e.seriesType === 'scatter' ? puntos[e.dataIndex ?? -1] : undefined;
+        if (p) window.location.hash = escribeRuta('graficas', p.a.id, crudos);
+      };
+      g.on('click', alPulsar);
+      return () => {
+        g.off('click', alPulsar);
+      };
+    },
+    [crudos, puntos],
+  );
+
   const opcion = useCallback(
     (color: Color) => ({
       grid: { left: 8, right: 16, top: 16, bottom: 4, containLabel: true },
@@ -217,7 +379,14 @@ function Progreso({ actividades, deporte, clave }: { actividades: Actividad[]; d
         type: 'time',
         ...eje(color),
         splitLine: { show: false },
-        axisLabel: { ...eje(color).axisLabel, formatter: (v: number) => MESES[new Date(v).getUTCMonth()] ?? '' },
+        axisLabel: {
+          ...eje(color).axisLabel,
+          formatter: (v: number) => {
+            const f = new Date(v);
+            const nombre = MESES[f.getUTCMonth()] ?? '';
+            return corto ? `${f.getUTCDate()} ${nombre}` : nombre;
+          },
+        },
       },
       yAxis: {
         type: 'value',
@@ -240,26 +409,31 @@ function Progreso({ actividades, deporte, clave }: { actividades: Actividad[]; d
       series: [
         {
           type: 'scatter',
-          symbolSize: 8,
+          symbolSize: 12,
           itemStyle: { color: color(deporte), opacity: 0.45 },
+          emphasis: { scale: 1.6, itemStyle: { opacity: 1 } },
           data: puntos.map((p) => [p.a.inicioLocal, p.v]),
         },
         {
           type: 'line',
           showSymbol: false,
-          lineStyle: { width: 2.5, color: color(deporte) },
+          smooth: 0.35,
+          smoothMonotone: 'x',
+          // La línea no tapa los puntos al pulsar.
+          silent: true,
+          lineStyle: { width: 4, color: color(deporte), cap: 'round' },
           itemStyle: { color: color(deporte) },
           data: puntos.map((p, i) => [p.a.inicioLocal, media[i]]),
         },
       ],
     }),
-    [deporte, m, media, puntos],
+    [corto, deporte, m, media, puntos],
   );
 
   if (puntos.length === 0) return <Vacio>{DEPORTES[deporte]} no tiene este dato en el periodo elegido.</Vacio>;
   return (
     <>
-      <Grafica etiqueta={`${PROGRESO[clave]} de ${DEPORTES[deporte]} a lo largo del tiempo`} opcion={opcion} />
+      <Grafica etiqueta={`${PROGRESO[clave]} de ${DEPORTES[deporte]} a lo largo del tiempo`} opcion={opcion} alCrear={alCrear} />
       <TablaDatos
         titulo={`${PROGRESO[clave]} de ${DEPORTES[deporte]}`}
         columnas={['Fecha', PROGRESO[clave], 'Media de 5']}
@@ -269,10 +443,13 @@ function Progreso({ actividades, deporte, clave }: { actividades: Actividad[]; d
   );
 }
 
-export default function Graficas({ actividades, filtros }: PropsVista) {
+export default function Graficas({ datos, actividades, filtros }: PropsVista) {
   const [metrica, setMetrica] = useState<ClaveMetrica>('horas');
   const [elegido, setElegido] = useState<ClaveDeporte>('carrera');
   const [clave, setClave] = useState<ClaveProgreso>('velocidad');
+  const mes = mesUnico(filtros.desde, filtros.hasta);
+  const { anio } = filtros;
+  const deAnio = useMemo(() => (typeof anio === 'number' ? { ...filtros, anio } : null), [anio, filtros]);
   const deportes = deportesDe(actividades);
   const deporte = deportes.includes(elegido) ? elegido : deportes[0];
 
@@ -281,9 +458,10 @@ export default function Graficas({ actividades, filtros }: PropsVista) {
     <div className="rejilla">
       <div className="ancho">
         <Panel
-          titulo="Evolución mensual"
+          titulo={mes === null ? 'Mes a mes' : `${NOMBRES_MES[Number(mes.slice(5)) - 1] ?? ''}, día a día`}
+          nota={mes === null ? 'Pulsa un mes para verlo por días' : undefined}
           control={
-            <Selector
+            <Segmentos
               etiqueta="Métrica"
               valor={metrica}
               opciones={CLAVES_METRICA.map((m) => [m, METRICAS[m].nombre] as const)}
@@ -291,7 +469,18 @@ export default function Graficas({ actividades, filtros }: PropsVista) {
             />
           }
         >
-          <Mensual actividades={actividades} anio={filtros.anio} metrica={metrica} />
+          {mes !== null && (
+            <button
+              type="button"
+              className="boton suave volver"
+              onClick={() => {
+                cambiaFiltros({ desde: null, hasta: null }, true);
+              }}
+            >
+              ← Todo el año
+            </button>
+          )}
+          <Mensual actividades={actividades} anio={filtros.anio} mes={mes} metrica={metrica} />
         </Panel>
       </div>
       <Panel titulo="Reparto por deporte" nota={`Según la métrica elegida: ${METRICAS[metrica].nombre.toLowerCase()}`}>
@@ -300,12 +489,19 @@ export default function Graficas({ actividades, filtros }: PropsVista) {
       <Panel titulo="Cuándo entrenas" nota="Por hora local de inicio">
         <Calor actividades={actividades} />
       </Panel>
+      {deAnio && (
+        <div className="ancho">
+          <Panel titulo="Cómo creció tu año" nota={`${METRICAS[metrica].nombre}, total acumulado día a día`}>
+            <Acumulado datos={datos.actividades} filtros={deAnio} metrica={metrica} />
+          </Panel>
+        </div>
+      )}
       <div className="ancho">
         <Panel
           titulo="Progreso por deporte"
           nota={
             <>
-              <Marca deporte={deporte} /> Cada punto es una actividad; la línea es la media de las últimas 5
+              <Marca deporte={deporte} /> Cada punto es una actividad: púlsalo para abrirla. La línea es la media de las últimas 5
               {clave === 'velocidad' && modoVelocidad(deporte) !== 'velocidad' && '. Más arriba es más rápido'}.
             </>
           }
@@ -317,7 +513,7 @@ export default function Graficas({ actividades, filtros }: PropsVista) {
                 opciones={deportes.map((d) => [d, DEPORTES[d]] as const)}
                 alCambiar={setElegido}
               />
-              <Selector
+              <Segmentos
                 etiqueta="Medida"
                 valor={clave}
                 opciones={(Object.keys(PROGRESO) as ClaveProgreso[]).map((c) => [c, PROGRESO[c]] as const)}

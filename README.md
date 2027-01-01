@@ -24,8 +24,10 @@ Proyecto independiente, no afiliado a Garmin.
 
 ## Qué incluye
 
-- **Resumen:** totales, racha más larga, comparación con el mismo periodo del año anterior y una esfera con todos los días del año.
-- **Gráficas y récords:** evolución mensual, reparto por deporte, horarios y progreso.
+- **Resumen:** una esfera con todos los días del año que puedes tocar, filtrar por mes y ver avanzar; totales, racha y comparación con el año anterior.
+- **Tu año:** un vídeo animado que puedes ver, personalizar y descargar en vertical, cuadrado u horizontal, o guardar como imagen.
+- **Gráficas y récords:** evolución por meses y por días, total acumulado, reparto por deporte, horarios, progreso y logros.
+- **Rutas:** un mural con la forma de todos tus recorridos.
 - **Actividades:** tabla ordenable, exportación a CSV y ficha con recorrido, pulso, ritmo, altitud, zonas y vueltas.
 - **Salud:** sueño, pulso en reposo, estrés, Body Battery, HRV y pasos.
 - **Explorador:** todos los JSON del ZIP, también los que el panel no interpreta.
@@ -58,12 +60,19 @@ Antes de la primera prueba de navegador, ejecuta `npx playwright install`.
 | --- | --- |
 | `src/datos/` | Lectura del ZIP y de los FIT, conversión de unidades y worker |
 | `src/calculo/` | Totales, récords, series y tablas, sin interfaz |
+| `src/video/` | Guion, dibujo y exportación del vídeo |
 | `src/estado/` | Filtros y URL |
 | `src/ui/` y `src/vistas/` | Componentes y pantallas |
 | `demo/` | Generador de un año inventado con el formato de Garmin |
 | `tests/` y `e2e/` | Pruebas de integración y de navegador |
 
 La demo no está en el repositorio: se genera al compilar y pasa por el mismo parser que un ZIP real.
+
+### Vídeo
+
+`src/video/guion.ts` decide las escenas a partir de los datos, `dibuja.ts` pinta cualquier instante en un canvas y `exporta.ts` lo codifica con WebCodecs en el propio navegador. Sale en MP4 (H.264) si el navegador puede crearlo y, si no, en WebM. No lleva sonido.
+
+La idea de una composición que se puede colocar en cualquier fotograma es la de [HyperFrames](https://github.com/heygen-com/hyperframes). No se usa directamente porque necesita Node y FFmpeg, y aquí el vídeo debe crearse sin servidor.
 
 ### Unidades
 
@@ -106,4 +115,4 @@ Los datos que alguien haya guardado en su navegador pertenecen a la dirección a
 
 El código de este repositorio no tiene todavía una licencia de uso.
 
-Librerías incluidas en la web: React (MIT), Apache ECharts (Apache 2.0), zip.js (BSD de 3 cláusulas), Dexie (Apache 2.0) y la tipografía Archivo (OFL 1.1). Los ficheros FIT se leen con el [SDK de FIT para JavaScript](https://github.com/garmin/fit-javascript-sdk), sujeto a la licencia del protocolo FIT de Garmin, que no es de código abierto.
+Librerías incluidas en la web: React (MIT), Apache ECharts (Apache 2.0), zip.js (BSD de 3 cláusulas), Dexie (Apache 2.0), Mediabunny (MPL 2.0) y la tipografía Archivo (OFL 1.1). Los ficheros FIT se leen con el [SDK de FIT para JavaScript](https://github.com/garmin/fit-javascript-sdk), sujeto a la licencia del protocolo FIT de Garmin, que no es de código abierto.

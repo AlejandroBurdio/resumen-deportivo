@@ -51,9 +51,12 @@ export function aviso(color: Color) {
     renderMode: 'richText' as const,
     confine: true,
     backgroundColor: color('superficie'),
-    borderColor: color('borde'),
+    borderColor: color('linea'),
     borderWidth: 1,
-    padding: 10,
+    borderRadius: 12,
+    padding: [12, 14],
+    shadowBlur: 18,
+    shadowColor: 'rgba(0, 0, 0, 0.18)',
     textStyle: { color: color('texto'), fontFamily: FUENTE, fontSize: 13, lineHeight: 19 },
   };
 }
@@ -83,12 +86,15 @@ export function Grafica({ etiqueta, opcion, alto = 300, alCrear }: Props) {
       grafica.current?.setOption(
         {
           animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-          animationDuration: 350,
+          animationDuration: 700,
+          animationEasing: 'cubicOut',
+          animationDurationUpdate: 450,
           // Las horas locales se guardan como si fueran UTC.
           useUTC: true,
           ...opcion(resuelveColor),
         },
-        { notMerge: true },
+        // Conserva las series con el mismo id: al filtrar, las barras se transforman en vez de reaparecer.
+        { replaceMerge: ['series', 'xAxis', 'yAxis', 'grid'] },
       );
     pinta();
     // El canvas no se repinta solo cuando termina de cargar la fuente.

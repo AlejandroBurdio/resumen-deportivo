@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Progreso } from '../datos/modelo';
 import { num } from '../formato';
+import { Adorno } from '../ui/Adorno';
 
 export type Carga = { fase: 'espera' } | { fase: 'leyendo'; progreso: Progreso } | { fase: 'error'; mensaje: string };
 
@@ -44,8 +45,8 @@ export function Inicio({ carga, alElegir, alVerDemo, alCancelar }: Props) {
       <section className="portada">
         <h1>Tu año, en una esfera</h1>
         <p className="entrada">
-          Arrastra la exportación de Garmin Connect y recorre tus entrenos, tu salud y tus récords. El ZIP se lee en
-          este navegador: no se sube a ningún sitio.
+          Arrastra la exportación de Garmin Connect, explora tus entrenos, tu salud y tus récords, y llévate un vídeo de
+          tu año. El ZIP se lee en este navegador: no se sube a ningún sitio.
         </p>
 
         {carga.fase === 'leyendo' ? (
@@ -92,6 +93,7 @@ export function Inicio({ carga, alElegir, alVerDemo, alCancelar }: Props) {
       </section>
 
       <section className="pasos">
+        <Adorno />
         <h2>Cómo pedir tu exportación</h2>
         <ol>
           <li>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { aCsv } from '../calculo/csv';
 import { COLUMNAS, ordena, type ClaveColumna } from '../calculo/tabla';
+import { descarga } from '../ui/descarga';
 import { EnlaceActividad } from '../ui/EnlaceActividad';
 import { CabeceraOrdenable, Paginas } from '../ui/Paginas';
 import { Marca, Vacio } from '../ui/Piezas';
@@ -8,17 +9,6 @@ import type { PropsVista } from './tipos';
 
 const POR_PAGINA = 25;
 const CLAVES = Object.keys(COLUMNAS) as ClaveColumna[];
-
-function descarga(contenido: string, nombre: string): void {
-  const url = URL.createObjectURL(new Blob([contenido], { type: 'text/csv;charset=utf-8' }));
-  const enlace = document.createElement('a');
-  enlace.href = url;
-  enlace.download = nombre;
-  enlace.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 10_000);
-}
 
 export function Actividades({ actividades, filtros }: PropsVista) {
   const [orden, setOrden] = useState<{ columna: ClaveColumna; descendente: boolean }>({
@@ -38,7 +28,7 @@ export function Actividades({ actividades, filtros }: PropsVista) {
         type="button"
         className="boton suave"
         onClick={() => {
-          descarga(aCsv(ordenadas), `actividades-${filtros.anio}.csv`);
+          descarga(new Blob([aCsv(ordenadas)], { type: 'text/csv;charset=utf-8' }), `actividades-${filtros.anio}.csv`);
         }}
       >
         Exportar CSV

@@ -145,7 +145,7 @@ export function App() {
         {mensaje}
       </p>
       {abierto ? (
-        <Panel datos={abierto.datos} cliente={abierto.cliente} />
+        <Panel datos={abierto.datos} cliente={abierto.cliente} esDemo={abierto.esDemo} />
       ) : (
         <main>
           <Inicio

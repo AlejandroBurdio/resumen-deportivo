@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { DEPORTES, type ClaveDeporte } from '../datos/deportes';
 import { colorDeporte } from './colores';
 
@@ -47,7 +47,32 @@ export function Selector<T extends string>({ etiqueta, valor, opciones, alCambia
   );
 }
 
-export function Panel({ titulo, nota, control, children }: { titulo: string; nota?: ReactNode; control?: ReactNode; children: ReactNode }) {
+/** Opciones a la vista, para elegir de un toque. */
+export function Segmentos<T extends string>({ etiqueta, valor, opciones, alCambiar }: PropsSelector<T>) {
+  const nombre = useId();
+  return (
+    <fieldset className="segmentos">
+      <legend className="oculto">{etiqueta}</legend>
+      {opciones.map(([v, texto]) => (
+        <label key={v}>
+          <input
+            type="radio"
+            className="oculto"
+            name={nombre}
+            value={v}
+            checked={v === valor}
+            onChange={() => {
+              alCambiar(v);
+            }}
+          />
+          <span>{texto}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+export function Panel({ titulo, nota, control, children }: { titulo: string; nota?: ReactNode | undefined; control?: ReactNode; children: ReactNode }) {
   return (
     <section className="panel" aria-label={titulo}>
       <header>

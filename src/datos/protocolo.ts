@@ -1,9 +1,12 @@
+import type { Silueta } from '../calculo/recorrido';
 import type { DetalleFit } from './fit';
 import type { Datos, Progreso } from './modelo';
 
 export interface Operaciones {
   importa: { entrada: Blob; salida: Datos };
   leeFit: { entrada: number; salida: DetalleFit | null };
+  /** Silueta del recorrido, sin coordenadas. */
+  leeRuta: { entrada: number; salida: Silueta | null };
   leeJson: { entrada: string; salida: unknown };
 }
 export type Operacion = keyof Operaciones;

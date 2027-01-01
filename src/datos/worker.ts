@@ -1,3 +1,4 @@
+import { silueta } from '../calculo/recorrido';
 import { ErrorImportacion, Exportacion } from './exportacion';
 import type { Progreso } from './modelo';
 import type { Peticion, Respuesta } from './protocolo';
@@ -24,6 +25,10 @@ async function atiende(p: Peticion, alProgresar: (progreso: Progreso) => void): 
     }
     case 'leeFit':
       return actual().leeFit(p.entrada, alProgresar);
+    case 'leeRuta': {
+      const detalle = await actual().leeFit(p.entrada, alProgresar);
+      return detalle && silueta(detalle.muestras.lat, detalle.muestras.lon);
+    }
     case 'leeJson':
       return actual().leeJson(p.entrada);
   }

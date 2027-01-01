@@ -1,5 +1,5 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { porDia, suma } from '../calculo/resumen';
+import { METRICAS, porDia, suma, type ClaveMetrica } from '../calculo/resumen';
 import { DEPORTES } from '../datos/deportes';
 import { DIA_MS, diaDe } from '../datos/fechas';
 import type { Actividad } from '../datos/modelo';
@@ -28,14 +28,20 @@ export function resumenDia(actividades: readonly Actividad[]): string {
 
 interface Props {
   anio: number;
+  /** Lo que mide el largo de cada marca y la cifra central. */
+  metrica: ClaveMetrica;
+  /** Durante la reproducción, número de días ya contados. */
+  hasta: number | null;
+  alElegirMes: (mes: number) => void;
   actividades: readonly Actividad[];
   elegido: string | null;
   alElegir: (dia: string) => void;
 }
 
-/** Los días del año en un anillo. Cada marca crece con la duración y lleva el color de su deporte. */
-export function Esfera({ anio, actividades, elegido, alElegir }: Props) {
+/** Los días del año en un anillo. Cada marca crece con la métrica elegida y lleva el color de su deporte. */
+export function Esfera({ anio, metrica, hasta, actividades, elegido, alElegir, alElegirMes }: Props) {
   const [senalado, setSenalado] = useState<string | null>(null);
+  const [mesSenalado, setMesSenalado] = useState<number | null>(null);
   const inicio = Date.UTC(anio, 0, 1);
   const total = (Date.UTC(anio + 1, 0, 1) - inicio) / DIA_MS;
   const dias = useMemo(() => porDia(actividades), [actividades]);
@@ -43,8 +49,9 @@ export function Esfera({ anio, actividades, elegido, alElegir }: Props) {
   const diaEn = (i: number) => diaDe(inicio + (((i % total) + total) % total) * DIA_MS);
 
   const marcas = useMemo(() => {
-    const duracion = (lista: readonly Actividad[]) => lista.reduce((s, a) => s + (a.duracion ?? 0), 0);
-    const maximo = Math.max(1, ...[...dias.values()].map(duracion));
+    const mide = (a: Actividad) => METRICAS[metrica].valor(a) ?? 0;
+    const delDia = (lista: readonly Actividad[]) => lista.reduce((s, a) => s + mide(a), 0);
+    const maximo = Math.max(1e-9, ...[...dias.values()].map(delDia));
     return Array.from({ length: total }, (_, i) => {
       const dia = diaDe(inicio + i * DIA_MS);
       const lista = dias.get(dia) ?? [];
@@ -52,24 +59,35 @@ export function Esfera({ anio, actividades, elegido, alElegir }: Props) {
       if (lista.length === 0) {
         return <path key={dia} d={trazo(fraccion, INTERIOR, INTERIOR + 4)} className="esfera-descanso" />;
       }
-      const suya = duracion(lista);
+      const suya = delDia(lista);
       const largo = 10 + (LARGO - 10) * Math.sqrt(suya / maximo);
       let desde = INTERIOR;
       return lista.map((a) => {
-        const hasta = desde + largo * (suya > 0 ? (a.duracion ?? 0) / suya : 1 / lista.length);
+        const hasta = desde + largo * (suya > 0 ? mide(a) / suya : 1 / lista.length);
         const d = trazo(fraccion, desde, hasta);
         desde = hasta;
         return <path key={a.id} d={d} className="esfera-dia" style={{ stroke: colorDeporte(a.deporte) }} />;
       });
     });
-  }, [dias, inicio, total]);
+  }, [dias, inicio, metrica, total]);
+
+  /** Mes cuyo nombre está bajo el puntero. */
+  const mesEn = (e: PointerEvent<SVGSVGElement>): number | null => {
+    const caja = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - caja.left) / caja.width) * 400 - CENTRO;
+    const y = ((e.clientY - caja.top) / caja.height) * 400 - CENTRO;
+    const radio = Math.hypot(x, y);
+    if (radio < 90 || radio >= INTERIOR - 8) return null;
+    const fraccion = (Math.atan2(y, x) / (2 * Math.PI) + 1.25) % 1;
+    return new Date(inicio + fraccion * total * DIA_MS).getUTCMonth();
+  };
 
   const desdePuntero = (e: PointerEvent<SVGSVGElement>): string | null => {
     const caja = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - caja.left) / caja.width) * 400 - CENTRO;
     const y = ((e.clientY - caja.top) / caja.height) * 400 - CENTRO;
     const radio = Math.hypot(x, y);
-    if (radio < INTERIOR - 16 || radio > INTERIOR + LARGO + 16) return null;
+    if (radio < INTERIOR - 8 || radio > INTERIOR + LARGO + 16) return null;
     const fraccion = (Math.atan2(y, x) / (2 * Math.PI) + 1.25) % 1;
     const i = Math.min(total - 1, Math.floor(fraccion * total));
     // Las marcas son muy finas: se acepta la del día contiguo si el señalado está vacío.
@@ -94,9 +112,12 @@ export function Esfera({ anio, actividades, elegido, alElegir }: Props) {
     alElegir(diaEn(destino));
   };
 
-  const activo = senalado ?? elegido;
+  const activo = hasta === null ? (senalado ?? elegido) : null;
   const suyas = activo === null ? null : (dias.get(activo) ?? []);
-  const horas = suma(actividades, 'horas');
+  const limite = hasta === null ? null : diaDe(inicio + Math.max(0, hasta - 1) * DIA_MS);
+  const cuenta = suma(limite === null ? actividades : actividades.filter((a) => a.dia <= limite), metrica);
+  const valor = cuenta === null ? (limite === null ? '–' : '0') : num(cuenta);
+  const { nombre, unidad } = METRICAS[metrica];
 
   return (
     <svg
@@ -113,14 +134,19 @@ export function Esfera({ anio, actividades, elegido, alElegir }: Props) {
       }
       onKeyDown={alPulsarTecla}
       onPointerMove={(e) => {
-        if (e.pointerType === 'mouse') setSenalado(desdePuntero(e));
+        if (e.pointerType !== 'mouse') return;
+        setSenalado(desdePuntero(e));
+        setMesSenalado(mesEn(e));
       }}
       onPointerLeave={() => {
         setSenalado(null);
+        setMesSenalado(null);
       }}
       onPointerUp={(e) => {
         const dia = desdePuntero(e);
+        const mes = mesEn(e);
         if (dia !== null) alElegir(dia);
+        else if (mes !== null) alElegirMes(mes);
       }}
     >
       <circle cx={CENTRO} cy={CENTRO} r={198} className="esfera-fondo" />
@@ -131,23 +157,30 @@ export function Esfera({ anio, actividades, elegido, alElegir }: Props) {
         return (
           <g key={mes}>
             <path d={trazo(desde / total, INTERIOR - 10, INTERIOR - 3)} className="esfera-mes" />
-            <text x={x} y={y} className="esfera-etiqueta">
+            <text x={x} y={y} className="esfera-etiqueta" data-senalado={m === mesSenalado}>
               {mes}
             </text>
           </g>
         );
       })}
-      {marcas}
+      {hasta === null ? marcas : marcas.slice(0, hasta)}
+      {limite !== null && hasta !== null && (
+        <path d={trazo(hasta / total, INTERIOR - 8, INTERIOR + LARGO + 9)} className="esfera-aguja" />
+      )}
       {activo !== null && (
         <path d={trazo((indice(activo) + 0.5) / total, INTERIOR - 8, INTERIOR + LARGO + 9)} className="esfera-aguja" />
       )}
       {activo === null || suyas === null ? (
         <>
-          <text x={CENTRO} y={196} className="esfera-cifra">
-            {horas === null ? '–' : num(horas)}
+          <text x={CENTRO} y={196} className="esfera-cifra" style={{ fontSize: valor.length > 6 ? 36 : valor.length > 4 ? 44 : 62 }}>
+            {valor}
           </text>
           <text x={CENTRO} y={224} className="esfera-pie">
-            {horas === null ? 'sin datos de duración' : `horas en ${anio}`}
+            {limite !== null
+              ? `${nombre.toLowerCase()}, ${diaMes(limite)}`
+              : cuenta === null
+                ? 'sin datos'
+                : `${unidad && unidad !== 'h' && unidad !== 'km' ? `${unidad} de ` : ''}${nombre.toLowerCase()} en ${anio}`}
           </text>
         </>
       ) : (

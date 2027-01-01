@@ -34,11 +34,22 @@ test('importar y recorrer todo no hace ninguna petición a otros dominios ni env
 
 test('una vez abierto el ZIP, todo funciona sin conexión', async ({ page, context }) => {
   await cargaDemo(page);
+  // Las secciones diferidas se precargan nada más abrir el ZIP.
+  await page.waitForFunction(() => {
+    const pedidos = performance.getEntriesByType('resource').map((r) => r.name);
+    return ['Graficas', 'Ficha', 'Salud', 'Rutas', 'Historia', 'exporta'].every((s) =>
+      pedidos.some((p) => p.includes(`/assets/${s}-`) && p.endsWith('.js')),
+    );
+  });
   await page.waitForLoadState('networkidle');
   await context.setOffline(true);
   await abreFicha(page, 'Rodaje suave');
   await page.goto('#/salud');
   await expect(page.getByRole('img', { name: /Fases del sueño/ })).toBeVisible();
+  await page.goto('#/historia');
+  const descarga = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Descargar esta imagen' }).click();
+  expect((await descarga).suggestedFilename()).toBe('mi-2026.png');
 });
 
 test('la CSP bloquea las conexiones externas', async ({ page }) => {

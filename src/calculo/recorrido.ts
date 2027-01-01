@@ -30,6 +30,28 @@ export function proyecta(lat: readonly (number | null)[], lon: readonly (number 
   return { ancho: (este - oeste) * encogido * escala, alto: (norte - sur) * escala, puntos };
 }
 
+/** Forma de un recorrido dentro de un cuadro de lado 100, centrada. */
+export type Silueta = ([number, number] | null)[];
+
+export function silueta(
+  lat: readonly (number | null)[],
+  lon: readonly (number | null)[],
+  maximo = 160,
+): Silueta | null {
+  const trazado = proyecta(lat, lon, 100);
+  if (!trazado) return null;
+  const { puntos, ancho, alto } = trazado;
+  const paso = Math.max(1, puntos.length / maximo);
+  const salida: Silueta = [];
+  for (let i = 0; i < puntos.length; i += paso) {
+    const p = puntos[Math.floor(i)] ?? null;
+    salida.push(p && [p[0] + (100 - ancho) / 2, p[1] + (100 - alto) / 2]);
+  }
+  const ultimo = puntos.at(-1);
+  if (ultimo) salida.push([ultimo[0] + (100 - ancho) / 2, ultimo[1] + (100 - alto) / 2]);
+  return salida;
+}
+
 /** Trazo SVG; los huecos sin GPS cortan la línea. */
 export function trazoSvg(puntos: Trazado['puntos']): string {
   let trazo = '';

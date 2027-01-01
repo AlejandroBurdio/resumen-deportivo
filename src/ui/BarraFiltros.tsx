@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { DEPORTES, type ClaveDeporte } from '../datos/deportes';
 import { cuentaActivos, type Filtros, type Rango } from '../estado/filtros';
 import { cambiaFiltros, limpiaFiltros } from '../estado/ruta';
-import { num } from '../formato';
+import { limitesMes, mesUnico } from '../calculo/resumen';
+import { MESES, num } from '../formato';
 import { Marca, Selector } from './Piezas';
 
 function CampoRango({ etiqueta, rango, alCambiar }: { etiqueta: string; rango: Rango; alCambiar: (r: Rango) => void }) {
@@ -75,9 +76,34 @@ export function BarraFiltros({ filtros: f, version, anios, deportes, encontradas
             </button>
           ))}
         </div>
+      </div>
+      <div className="filtros-principales">
+        {typeof f.anio === 'number' && (
+          <div className="meses" role="group" aria-label="Meses">
+            {MESES.map((m, i) => {
+              const mes = `${f.anio ?? ''}-${String(i + 1).padStart(2, '0')}`;
+              const elegido = mesUnico(f.desde, f.hasta) === mes;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={elegido}
+                  onClick={() => {
+                    cambiaFiltros(elegido ? { desde: null, hasta: null } : limitesMes(mes), true);
+                  }}
+                >
+                  {m}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <p role="status" className="filtros-estado">
+          {num(encontradas)} de {num(total)} actividades
+        </p>
         <button
           type="button"
-          className="boton suave solo-movil"
+          className="boton suave"
           aria-expanded={abierta}
           aria-controls="mas-filtros"
           onClick={() => {
@@ -86,6 +112,11 @@ export function BarraFiltros({ filtros: f, version, anios, deportes, encontradas
         >
           {abierta ? 'Menos filtros' : `Más filtros${activos > 0 ? ` (${activos})` : ''}`}
         </button>
+        {cuentaActivos({ ...f, anio: null }) > 0 && (
+          <button type="button" className="boton suave" onClick={limpiaFiltros}>
+            Limpiar
+          </button>
+        )}
       </div>
       <div id="mas-filtros" className="filtros-extra" data-abierta={abierta} key={version}>
         <label className="campo">
@@ -124,14 +155,6 @@ export function BarraFiltros({ filtros: f, version, anios, deportes, encontradas
             }}
           />
         </label>
-      </div>
-      <div className="filtros-pie">
-        <p role="status">
-          {num(encontradas)} de {num(total)} actividades
-        </p>
-        <button type="button" className="boton suave" onClick={limpiaFiltros}>
-          Limpiar
-        </button>
       </div>
     </search>
   );

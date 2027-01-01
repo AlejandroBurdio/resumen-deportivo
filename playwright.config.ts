@@ -13,6 +13,8 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PUERTO}/resumen-deportivo/`,
     locale: 'es-ES',
     timezoneId: 'Europe/Madrid',
+    // Las cifras animadas darían lecturas a medias; las pruebas de movimiento lo activan.
+    contextOptions: { reducedMotion: 'reduce' },
     trace: 'retain-on-failure',
   },
   projects: [

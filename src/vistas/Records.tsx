@@ -3,6 +3,7 @@ import { DEPORTES } from '../datos/deportes';
 import { deportesDe } from '../estado/filtros';
 import { fechaCorta } from '../formato';
 import { EnlaceActividad } from '../ui/EnlaceActividad';
+import { Logros } from '../ui/Logros';
 import { Marca, Vacio } from '../ui/Piezas';
 import type { PropsVista } from './tipos';
 
@@ -29,6 +30,10 @@ export function Records({ actividades }: PropsVista) {
   if (actividades.length === 0) return <Vacio>Ninguna actividad cumple estos filtros.</Vacio>;
   return (
     <div className="lista-records">
+      <section>
+        <h2>Logros</h2>
+        <Logros actividades={actividades} />
+      </section>
       <section>
         <h2>De todo el periodo</h2>
         <Lista records={recordsGenerales(actividades)} />

@@ -3,9 +3,11 @@ import { escribeFiltros, leeFiltros, SIN_FILTROS, type Filtros } from './filtros
 
 export const VISTAS = {
   resumen: 'Resumen',
+  historia: 'Tu año',
   graficas: 'Gráficas',
   records: 'Récords',
   actividades: 'Actividades',
+  rutas: 'Rutas',
   salud: 'Salud',
   explorador: 'Explorador',
 } as const;

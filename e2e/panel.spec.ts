@@ -13,6 +13,7 @@ test('los filtros actualizan todo, se guardan en la URL y se limpian', async ({ 
 
   await page.getByRole('button', { name: 'Ciclismo' }).click();
   await page.getByRole('button', { name: 'Natación' }).click();
+  await page.getByRole('button', { name: 'Más filtros' }).click();
   await page.getByLabel('Distancia (km), mínimo').fill('40');
   await expect(page).toHaveURL(/#\/resumen\?deporte=ciclismo%2Cnatacion&km=40%7E/);
   await expect(estado).not.toHaveText(completo ?? '');

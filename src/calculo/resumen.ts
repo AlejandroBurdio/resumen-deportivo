@@ -1,5 +1,5 @@
 import type { ClaveDeporte } from '../datos/deportes';
-import { sumaDias } from '../datos/fechas';
+import { DIA_MS, diaDe, sumaDias } from '../datos/fechas';
 import type { Actividad } from '../datos/modelo';
 
 export const METRICAS = {
@@ -11,6 +11,17 @@ export const METRICAS = {
 } as const;
 export type ClaveMetrica = keyof typeof METRICAS;
 export const CLAVES_METRICA = Object.keys(METRICAS) as ClaveMetrica[];
+
+/** Mes AAAA-MM si el intervalo está dentro de uno solo. */
+export function mesUnico(desde: string | null, hasta: string | null): string | null {
+  return desde !== null && hasta !== null && desde.slice(0, 7) === hasta.slice(0, 7) ? desde.slice(0, 7) : null;
+}
+
+/** Primer y último día de un mes AAAA-MM. */
+export function limitesMes(mes: string): { desde: string; hasta: string } {
+  const [a = 0, m = 1] = mes.split('-').map(Number);
+  return { desde: `${mes}-01`, hasta: diaDe(Date.UTC(a, m, 0)) };
+}
 
 /** Suma lo que hay; null si ninguna actividad tiene el dato. */
 export function suma(actividades: readonly Actividad[], metrica: ClaveMetrica): number | null {
@@ -66,18 +77,25 @@ export function mesesDe(actividades: readonly Actividad[], anio: number | 'todos
   return meses;
 }
 
+/** `periodos` son meses AAAA-MM o días AAAA-MM-DD. */
 export function porMesYDeporte(
   actividades: readonly Actividad[],
   metrica: ClaveMetrica,
-  meses: readonly string[],
+  periodos: readonly string[],
 ): Map<ClaveDeporte, (number | null)[]> {
   const grupos = Map.groupBy(actividades, (a) => a.deporte);
   return new Map(
     [...grupos].map(([deporte, suyas]) => {
-      const porMes = Map.groupBy(suyas, (a) => a.dia.slice(0, 7));
-      return [deporte, meses.map((m) => suma(porMes.get(m) ?? [], metrica))];
+      const porMes = Map.groupBy(suyas, (a) => a.dia.slice(0, periodos[0]?.length));
+      return [deporte, periodos.map((m) => suma(porMes.get(m) ?? [], metrica))];
     }),
   );
+}
+
+/** Días AAAA-MM-DD de un mes. */
+export function diasDelMes(mes: string): string[] {
+  const { desde, hasta } = limitesMes(mes);
+  return Array.from({ length: Number(hasta.slice(8)) }, (_, i) => sumaDias(desde, i));
 }
 
 /** Actividades por día de la semana (0 = lunes) y hora local de inicio. */
@@ -89,6 +107,19 @@ export function porDiaYHora(actividades: readonly Actividad[]): number[][] {
     if (fila) fila[f.getUTCHours()] = (fila[f.getUTCHours()] ?? 0) + 1;
   }
   return tabla;
+}
+
+/** Total acumulado hasta cada día del año (índice 0 = 1 de enero), hasta la última actividad. */
+export function acumulado(actividades: readonly Actividad[], metrica: ClaveMetrica, anio: number): number[] {
+  const inicio = Date.UTC(anio, 0, 1);
+  const dias = porDia(actividades.filter((a) => a.dia.startsWith(`${anio}-`)));
+  const ultimo = [...dias.keys()].sort().at(-1);
+  if (ultimo === undefined) return [];
+  let total = 0;
+  return Array.from({ length: Math.round((Date.parse(ultimo) - inicio) / DIA_MS) + 1 }, (_, i) => {
+    total += suma(dias.get(diaDe(inicio + i * DIA_MS)) ?? [], metrica) ?? 0;
+    return total;
+  });
 }
 
 /** Media de los últimos `n` valores hasta cada posición. */

@@ -26,9 +26,33 @@ describe('guion del vídeo', () => {
       actividad(`${d}T08:00:00.0`, { name: 'Casa de Ana', distance: 1_000_000, duration: 3_600_000, elevationGain: 10_000 }),
     );
     const g = guion(lista, { nombre: '  Ana  ' });
-    expect(claves(g)).toEqual(['portada', 'horas', 'km', 'deportes', 'meses', 'records', 'constancia', 'cierre']);
+    expect(claves(g)).toEqual(['portada', 'horas', 'deportes', 'km', 'meses', 'records', 'constancia', 'cierre']);
     expect(g.titular).toBe('El año de Ana');
     expect(JSON.stringify(g)).not.toContain('Casa');
+  });
+
+  it('enseña los movimientos de CrossFit y los atletas se turnan', () => {
+    const wod = actividad('2026-03-10T08:00:00.0', {
+      activityType: 'hiit',
+      duration: 7_200_000,
+      summarizedExerciseSets: [
+        { category: 'SQUAT', reps: 50, sets: 5 },
+        { category: 'CARDIO', subCategory: 'JUMP_ROPE', reps: 200, sets: 2 },
+      ],
+    });
+    const g = guion([wod]);
+    expect(g.escenas.filter((e) => e.clave === 'crossfit')).toMatchObject([
+      {
+        movimientos: [
+          { nombre: 'Comba', figura: 'comba', dato: '1 día, 200 repeticiones', quien: 'chico' },
+          { nombre: 'Sentadilla', figura: 'sentadilla', quien: 'chica' },
+        ],
+      },
+      { mes: 2, discos: [{ mes: 2, duracion: 7200 }] },
+    ]);
+    expect(g.escenas[0]).toMatchObject({ reparto: 'dos', figuras: ['sentadilla'] });
+    const sola = guion([wod], { elenco: 'chica' });
+    expect(sola.escenas[0]).toMatchObject({ reparto: 'chica' });
   });
 
   it('respeta las escenas elegidas', () => {

@@ -2,8 +2,10 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { Actividad } from '../datos/modelo';
 import { useRutas } from '../datos/rutas';
 import { enFechas } from '../estado/filtros';
+import { useFiguras } from '../figuras/carga';
 import { cambiaFiltros } from '../estado/ruta';
 import { num } from '../formato';
+import { useAjustes } from '../ui/ajustes';
 import { descarga } from '../ui/descarga';
 import { sinMovimiento } from '../ui/movimiento';
 import { Panel, Segmentos, Vacio } from '../ui/Piezas';
@@ -36,6 +38,7 @@ function Reproductor({ guion, formato, alMover }: { guion: Guion; formato: Forma
   const lienzo = useRef<HTMLCanvasElement>(null);
   const total = duracion(guion);
   const instante = useRef(0);
+  const figuras = useFiguras();
   const [t, setT] = useState(0);
   const [enMarcha, setEnMarcha] = useState(() => !sinMovimiento());
   const { indice } = escenaEn(guion, t);
@@ -47,7 +50,7 @@ function Reproductor({ guion, formato, alMover }: { guion: Guion; formato: Forma
   };
   const pinta = useEffectEvent(() => {
     const c = lienzo.current?.getContext('2d', { alpha: false });
-    if (c) dibuja(c, guion, Math.min(instante.current, total));
+    if (c) dibuja(c, guion, Math.min(instante.current, total), figuras ?? null);
   });
 
   const avanza = useEffectEvent((segundos: number) => {
@@ -80,7 +83,7 @@ function Reproductor({ guion, formato, alMover }: { guion: Guion; formato: Forma
     return () => {
       vigente = false;
     };
-  }, [guion, formato, t]);
+  }, [guion, formato, t, figuras]);
 
   const alterna = () => {
     if (!enMarcha && instante.current >= total) coloca(0);
@@ -111,9 +114,9 @@ function Reproductor({ guion, formato, alMover }: { guion: Guion; formato: Forma
             const lleno = Math.min(1, Math.max(0, (t - desde) / e.segundos));
             return (
               <button
-                key={e.clave}
+                key={i}
                 type="button"
-                aria-label={`Ir a ${ESCENAS[e.clave]}`}
+                aria-label={`Ir a ${e.nombre ?? ESCENAS[e.clave]}`}
                 aria-current={i === indice}
                 onClick={() => {
                   salta(i);
@@ -161,6 +164,7 @@ export default function Historia({ datos, actividades, filtros, cliente, esDemo 
     () => new Set(CLAVES.filter((c) => !ESCENAS_DELICADAS.includes(c))),
   );
   const [exportacion, setExportacion] = useState<Exportacion>({ fase: 'espera' });
+  const { elenco } = useAjustes();
   const instante = useRef(0);
   const control = useRef<AbortController | null>(null);
   const { rutas, hechas, total } = useRutas(cliente, actividades, elegidas.has('rutas'));
@@ -184,8 +188,9 @@ export default function Historia({ datos, actividades, filtros, cliente, esDemo 
             nombre,
             esDemo,
             elegidas,
+            elenco,
           }),
-    [actividades, datos, elegidas, esDemo, filtros, nombre, siluetas],
+    [actividades, datos, elegidas, elenco, esDemo, filtros, nombre, siluetas],
   );
 
   useEffect(() => () => control.current?.abort(), []);
@@ -331,8 +336,8 @@ export default function Historia({ datos, actividades, filtros, cliente, esDemo 
         <details className="tabla-datos">
           <summary>Leer el vídeo como texto</summary>
           <ol className="relato">
-            {guion.escenas.map((e) => (
-              <li key={e.clave}>{e.relato}</li>
+            {guion.escenas.map((e, i) => (
+              <li key={i}>{e.relato}</li>
             ))}
           </ol>
         </details>

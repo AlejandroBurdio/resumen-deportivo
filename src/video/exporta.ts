@@ -7,6 +7,7 @@ import {
   Quality,
   WebMOutputFormat,
 } from 'mediabunny';
+import { cargaFiguras } from '../figuras/carga';
 import { dibuja } from './dibuja';
 import { duracion, type Guion } from './guion';
 
@@ -61,6 +62,7 @@ export async function exportaVideo(
   const esMp4 = codec === 'avc';
 
   await document.fonts.ready;
+  const figuras = await cargaFiguras();
   const c = lienzo(formato);
   const destino = new BufferTarget();
   const salida = new Output({ format: esMp4 ? new Mp4OutputFormat() : new WebMOutputFormat(), target: destino });
@@ -71,7 +73,7 @@ export async function exportaVideo(
     const total = Math.round(duracion(guion) * FPS);
     for (let i = 0; i < total; i++) {
       senal.throwIfAborted();
-      dibuja(c, guion, i / FPS);
+      dibuja(c, guion, i / FPS, figuras);
       await fuente.add(i / FPS, 1 / FPS);
       if (i % 3 === 0) {
         alProgresar(i / total);
@@ -91,8 +93,9 @@ export async function exportaVideo(
 /** Imagen fija de un instante. */
 export async function exportaImagen(guion: Guion, formato: Formato, t: number): Promise<File> {
   await document.fonts.ready;
+  const figuras = await cargaFiguras();
   const c = lienzo(formato);
-  dibuja(c, guion, t);
+  dibuja(c, guion, t, figuras);
   const blob = await new Promise<Blob | null>((resuelve) => {
     c.canvas.toBlob(resuelve, 'image/png');
   });

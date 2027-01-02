@@ -8,19 +8,23 @@ import {
   MARATON_KM,
   masAlto,
 } from '../calculo/curiosidades';
+import { claseDeBox, horasPorDia, movimientosDe, papelDe, papeles, titular as titularDe } from '../calculo/escenas';
 import { recordsGenerales } from '../calculo/records';
 import type { Silueta } from '../calculo/recorrido';
 import { porDia, rachaMasLarga, suma } from '../calculo/resumen';
 import { DEPORTES, type ClaveDeporte } from '../datos/deportes';
 import { DIA_MS } from '../datos/fechas';
 import type { Actividad, DiaSalud } from '../datos/modelo';
+import type { Disco } from '../figuras/pilas';
+import type { Quien, Reparto } from '../figuras/teatro';
 import { con, DIAS_SEMANA, diaMes, horasMinutos, NOMBRES_MES, num } from '../formato';
 
 export const ESCENAS = {
   portada: 'Portada',
   horas: 'Horas',
-  km: 'Kilómetros',
+  crossfit: 'CrossFit y fuerza',
   deportes: 'Deportes',
+  km: 'Kilómetros',
   meses: 'Meses',
   records: 'Récords',
   constancia: 'Constancia',
@@ -37,6 +41,8 @@ interface Base {
   /** Lo que cuenta la escena, en una frase, para quien no ve el vídeo. */
   relato: string;
   segundos: number;
+  /** Nombre de la escena cuando hay varias del mismo tipo. */
+  nombre?: string;
 }
 export interface Marca {
   /** Posición en el año, entre 0 y 1. */
@@ -47,16 +53,19 @@ export interface Marca {
 }
 export type Escena = Base &
   (
-    | { clave: 'portada' }
+    | { clave: 'portada'; figuras: string[]; reparto: Reparto }
+    | { clave: 'crossfit'; parte: 'movimientos'; titulo: string; movimientos: { nombre: string; dato: string; figura: string; quien: Quien }[] }
+    | { clave: 'crossfit'; parte: 'discos'; titulo: string; texto: string; mes: number; discos: Disco[]; quien: Quien }
     | { clave: 'horas'; horas: number; nota: string | null }
     | { clave: 'km'; km: number; maratones: number; notas: string[] }
-    | { clave: 'deportes'; filas: { deporte: ClaveDeporte; horas: number }[] }
+    /** `andado`: horas de cada día, para levantar la sierra. */
+    | { clave: 'deportes'; titulo: string; texto: string; figura: string; quien: Quien; andado: number[] | null }
     | { clave: 'meses'; horas: number[]; mejor: number }
-    | { clave: 'records'; filas: { titulo: string; valor: string; pie: string }[] }
+    | { clave: 'records'; filas: { titulo: string; valor: string; pie: string }[]; figura: string; quien: Quien }
     | { clave: 'constancia'; dias: number; periodo: string; semana: number[]; favorito: number }
     | { clave: 'rutas'; siluetas: { silueta: Silueta; deporte: ClaveDeporte }[]; total: number }
-    | { clave: 'salud'; filas: { titulo: string; valor: string }[] }
-    | { clave: 'cierre'; filas: { titulo: string; valor: string }[] }
+    | { clave: 'salud'; filas: { titulo: string; valor: string }[]; quien: Quien }
+    | { clave: 'cierre'; filas: { titulo: string; valor: string }[]; reparto: Reparto }
   );
 
 export interface Guion {
@@ -77,7 +86,14 @@ export interface Entrada {
   nombre: string;
   esDemo: boolean;
   elegidas: ReadonlySet<ClaveEscena>;
+  /** Quién sale: uno siempre o los dos por turnos. */
+  elenco?: 'alternan' | Quien;
 }
+
+const MOVIMIENTOS = 4;
+const SALIDAS = 3;
+/** Segundos que dura cada movimiento de CrossFit en pantalla. */
+export const POR_MOVIMIENTO = 1.6;
 
 export function marcasDe(actividades: readonly Actividad[], anio: number): Marca[] {
   const inicio = Date.UTC(anio, 0, 1);
@@ -103,7 +119,7 @@ function media(valores: readonly (number | null | undefined)[]): number | null {
 }
 
 /** Solo crea las escenas que tienen datos: nunca enseña un 0 inventado. */
-export function creaGuion({ anio, actividades, dias, siluetas, nombre, esDemo, elegidas }: Entrada): Guion {
+export function creaGuion({ anio, actividades, dias, siluetas, nombre, esDemo, elegidas, elenco = 'alternan' }: Entrada): Guion {
   const horas = suma(actividades, 'horas');
   const km = suma(actividades, 'km');
   const desnivel = suma(actividades, 'desnivel');
@@ -115,11 +131,79 @@ export function creaGuion({ anio, actividades, dias, siluetas, nombre, esDemo, e
   const favorito = masAlto(semana);
   const titular = nombre.trim() ? `El año de ${nombre.trim().slice(0, 24)}` : 'Tu año';
 
+  const reparto: Reparto = elenco === 'alternan' ? 'dos' : elenco;
+  let turno = 0;
+  const quien = (): Quien => (elenco === 'alternan' ? (turno++ % 2 === 0 ? 'chico' : 'chica') : elenco);
+  const actos = papeles(actividades).filter((p) => p.horas !== null && p.horas >= 1);
+  const box = actos.find((p) => p.clave === 'fuerza');
+  const salidas = actos.filter((p) => p !== box).slice(0, box ? SALIDAS : SALIDAS + 1);
+  // En la portada van cambiando de deporte.
+  const figuras = [...new Set(actos.map((p) => (p.figura === 'crossfit' ? 'sentadilla' : p.figura)))].slice(0, 4);
+
+  const crossfit: Escena[] = [];
+  if (box) {
+    const { titulo } = titularDe(box);
+    // En el vídeo no hay sitio para aclarar que una figura solo se parece: salen las exactas.
+    const lista = movimientosDe(box.actividades).lista.filter((m) => m.figura !== 'otros' && !m.parecido).slice(0, MOVIMIENTOS);
+    if (lista.length > 0) {
+      const movimientos = lista.map((m) => ({
+        nombre: m.nombre,
+        dato: `${con(m.dias, m.dias === 1 ? 'día' : 'días')}${m.reps === null ? '' : `, ${num(m.reps)} repeticiones`}`,
+        figura: m.figura,
+        quien: quien(),
+      }));
+      crossfit.push({
+        clave: 'crossfit',
+        parte: 'movimientos',
+        nombre: 'Movimientos',
+        segundos: Math.max(3, movimientos.length * POR_MOVIMIENTO),
+        titulo,
+        movimientos,
+        relato: `${titulo}. ${movimientos.map((m) => `${m.nombre}: ${m.dato}`).join('; ')}.`,
+      });
+    }
+    const porMes = horasPorMes(box.actividades);
+    const mes = masAlto(porMes);
+    if (mes !== null) {
+      const n = box.actividades.filter((a) => Number(a.dia.slice(5, 7)) - 1 === mes).length;
+      const texto = `${NOMBRES_MES[mes] ?? ''} fue tu mes: ${con(n, n === 1 ? 'entreno' : 'entrenos')}, ${con(porMes[mes], 'h', 1)}.`;
+      crossfit.push({
+        clave: 'crossfit',
+        parte: 'discos',
+        nombre: 'Entrenos en el box',
+        segundos: 3.8,
+        titulo,
+        texto,
+        mes,
+        discos: box.actividades.map((a) => ({ mes: Number(a.dia.slice(5, 7)) - 1, duracion: a.duracion ?? 0, color: claseDeBox(a).color })),
+        quien: quien(),
+        relato: `${titulo}, apilados por meses. ${texto}`,
+      });
+    }
+  }
+
   const todas: (Escena | null)[] = [
-    { clave: 'portada', segundos: 3.6, relato: `${titular}: ${anio}, con un anillo que dibuja cada día de entreno.` },
+    { clave: 'portada', segundos: 3.6, figuras: figuras.length > 0 ? figuras : ['otros'], reparto, relato: `${titular}: ${anio}.` },
     horas === null || horas < 1
       ? null
       : { clave: 'horas', segundos: 3.8, horas, nota: enDias(horas), relato: `${con(horas, 'horas')} en movimiento${enDias(horas) ? `: ${enDias(horas) ?? ''} sin parar` : ''}.` },
+    ...crossfit,
+    ...salidas.map((p): Escena => {
+      const { titulo, texto } = titularDe(p);
+      // La segunda frase explica la web, no el vídeo.
+      const corto = `${texto.split('. ')[0]?.replace(/\.$/, '') ?? ''}.`;
+      return {
+        clave: 'deportes',
+        nombre: p.nombre,
+        segundos: p.clave === 'paseo' ? 4.4 : 3.4,
+        titulo,
+        texto: corto,
+        figura: p.figura,
+        quien: quien(),
+        andado: p.clave === 'paseo' ? horasPorDia(p.actividades, anio) : null,
+        relato: `${p.nombre}. ${titulo}: ${corto}`,
+      };
+    }),
     km === null || km < 1
       ? null
       : {
@@ -129,14 +213,6 @@ export function creaGuion({ anio, actividades, dias, siluetas, nombre, esDemo, e
           maratones: Math.floor(km / MARATON_KM),
           notas: [enMaratones(km), enMontanas(desnivel) && `Has subido ${enMontanas(desnivel) ?? ''}`].filter((n) => n !== null),
           relato: `${con(km, 'kilómetros')}${enMaratones(km) ? `, como ${enMaratones(km) ?? ''}` : ''}${desnivel === null ? '' : `, y ${con(desnivel, 'metros')} de subida`}.`,
-        },
-    deportes.length === 0
-      ? null
-      : {
-          clave: 'deportes',
-          segundos: 4,
-          filas: deportes.slice(0, 6),
-          relato: `Por horas: ${deportes.slice(0, 6).map((d) => `${DEPORTES[d.deporte]} ${con(d.horas, 'h')}`).join(', ')}.`,
         },
     mejor === null || meses.filter((m) => m > 0).length < 2
       ? null
@@ -149,6 +225,8 @@ export function creaGuion({ anio, actividades, dias, siluetas, nombre, esDemo, e
             segundos: 4.2,
             // Sin el nombre de la actividad: a menudo dice dónde vives o entrenas.
             filas: r.map((x) => ({ titulo: x.titulo, valor: x.valor, pie: `${DEPORTES[x.actividad.deporte]}, ${diaMes(x.actividad.dia)}` })),
+            figura: ((f) => (f === 'crossfit' ? 'sentadilla' : f))(r[0] ? papelDe(r[0].actividad).figura : 'otros'),
+            quien: quien(),
             relato: `Tus récords: ${r.map((x) => `${x.titulo.toLowerCase()}, ${x.valor}`).join('; ')}.`,
           },
     ),
@@ -175,11 +253,12 @@ export function creaGuion({ anio, actividades, dias, siluetas, nombre, esDemo, e
     ...[filasSalud(dias)].map((filas): Escena | null =>
       filas.length === 0
         ? null
-        : { clave: 'salud', segundos: 4, filas, relato: `${filas.map((f) => `${f.titulo}: ${f.valor}`).join('; ')}.` },
+        : { clave: 'salud', segundos: 4, filas, quien: quien(), relato: `${filas.map((f) => `${f.titulo}: ${f.valor}`).join('; ')}.` },
     ),
     {
       clave: 'cierre',
       segundos: 5,
+      reparto,
       filas: [
         { titulo: 'Horas', valor: num(horas) },
         { titulo: 'Kilómetros', valor: num(km) },

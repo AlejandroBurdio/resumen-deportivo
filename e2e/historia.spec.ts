@@ -63,7 +63,7 @@ test('el vídeo se recorre, se personaliza y se descarga sin salir del navegador
   await expect(page.getByRole('checkbox', { name: 'Recorridos' })).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Salud' })).not.toBeChecked();
 
-  for (const escena of ['Horas', 'Kilómetros', 'Deportes', 'Meses', 'Récords', 'Constancia', 'Resumen final']) {
+  for (const escena of ['Horas', 'CrossFit y fuerza', 'Deportes', 'Kilómetros', 'Meses', 'Récords', 'Constancia', 'Resumen final']) {
     await page.getByRole('checkbox', { name: escena }).uncheck();
   }
   await expect(page.getByRole('button', { name: /^Ir a / })).toHaveCount(1);

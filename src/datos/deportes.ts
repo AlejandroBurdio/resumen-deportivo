@@ -6,7 +6,7 @@ export const DEPORTES = {
   senderismo: 'Senderismo',
   trail: 'Trail',
   paseo: 'Caminar',
-  fuerza: 'Fuerza y gimnasio',
+  fuerza: 'CrossFit y fuerza',
   otros: 'Otros',
 } as const;
 

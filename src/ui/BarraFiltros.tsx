@@ -34,6 +34,8 @@ function CampoRango({ etiqueta, rango, alCambiar }: { etiqueta: string; rango: R
 }
 
 interface Props {
+  /** Solo el año a la vista; lo demás, al desplegar. */
+  breve: boolean;
   filtros: Filtros;
   version: number;
   anios: readonly number[];
@@ -42,13 +44,13 @@ interface Props {
   total: number;
 }
 
-export function BarraFiltros({ filtros: f, version, anios, deportes, encontradas, total }: Props) {
+export function BarraFiltros({ breve, filtros: f, version, anios, deportes, encontradas, total }: Props) {
   const [abierta, setAbierta] = useState(false);
   const activos = cuentaActivos({ ...f, anio: null, deportes: [] });
   const limites = typeof f.anio === 'number' ? { min: `${f.anio}-01-01`, max: `${f.anio}-12-31` } : {};
 
   return (
-    <search className="filtros" aria-label="Filtros">
+    <search className="filtros" data-breve={breve} aria-label="Filtros">
       <div className="filtros-principales">
         <Selector
           etiqueta="Año"
@@ -58,46 +60,6 @@ export function BarraFiltros({ filtros: f, version, anios, deportes, encontradas
             cambiaFiltros({ anio: v === 'todos' ? 'todos' : Number(v), desde: null, hasta: null }, true);
           }}
         />
-        <div className="chips" role="group" aria-label="Deportes">
-          {deportes.map((d) => (
-            <button
-              key={d}
-              type="button"
-              className="chip"
-              aria-pressed={f.deportes.includes(d)}
-              onClick={() => {
-                cambiaFiltros({
-                  deportes: f.deportes.includes(d) ? f.deportes.filter((x) => x !== d) : [...f.deportes, d],
-                });
-              }}
-            >
-              <Marca deporte={d} />
-              {DEPORTES[d]}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="filtros-principales">
-        {typeof f.anio === 'number' && (
-          <div className="meses" role="group" aria-label="Meses">
-            {MESES.map((m, i) => {
-              const mes = `${f.anio ?? ''}-${String(i + 1).padStart(2, '0')}`;
-              const elegido = mesUnico(f.desde, f.hasta) === mes;
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={elegido}
-                  onClick={() => {
-                    cambiaFiltros(elegido ? { desde: null, hasta: null } : limitesMes(mes), true);
-                  }}
-                >
-                  {m}
-                </button>
-              );
-            })}
-          </div>
-        )}
         <p role="status" className="filtros-estado">
           {num(encontradas)} de {num(total)} actividades
         </p>
@@ -118,6 +80,48 @@ export function BarraFiltros({ filtros: f, version, anios, deportes, encontradas
           </button>
         )}
       </div>
+      {(abierta || !breve || activos > 0 || f.deportes.length > 0) && (
+        <div className="filtros-rapidos">
+        <div className="chips" role="group" aria-label="Deportes">
+          {deportes.map((d) => (
+            <button
+              key={d}
+              type="button"
+              className="chip"
+              aria-pressed={f.deportes.includes(d)}
+              onClick={() => {
+                cambiaFiltros({
+                  deportes: f.deportes.includes(d) ? f.deportes.filter((x) => x !== d) : [...f.deportes, d],
+                });
+              }}
+            >
+              <Marca deporte={d} />
+              {DEPORTES[d]}
+            </button>
+          ))}
+        </div>
+        {typeof f.anio === 'number' && (
+          <div className="meses" role="group" aria-label="Meses">
+            {MESES.map((m, i) => {
+              const mes = `${f.anio ?? ''}-${String(i + 1).padStart(2, '0')}`;
+              const elegido = mesUnico(f.desde, f.hasta) === mes;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={elegido}
+                  onClick={() => {
+                    cambiaFiltros(elegido ? { desde: null, hasta: null } : limitesMes(mes), true);
+                  }}
+                >
+                  {m}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        </div>
+      )}
       <div id="mas-filtros" className="filtros-extra" data-abierta={abierta} key={version}>
         <label className="campo">
           <span>Desde</span>

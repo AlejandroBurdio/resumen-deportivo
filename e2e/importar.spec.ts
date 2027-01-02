@@ -124,6 +124,8 @@ test('guardar es opcional, está desactivado y se puede borrar todo', async ({ p
   const bases = () => page.evaluate(async () => (await indexedDB.databases()).map((b) => b.name));
   await page.goto('');
   await subeZip(page, DEMO);
+  const ajustes = page.getByText('Ajustes', { exact: true });
+  await ajustes.click();
   const casilla = page.getByRole('checkbox', { name: 'Guardar en este navegador' });
   await expect(casilla).not.toBeChecked();
   expect(await bases()).toEqual([]);
@@ -131,9 +133,11 @@ test('guardar es opcional, está desactivado y se puede borrar todo', async ({ p
   await casilla.check();
   await expect(page.getByText('Datos guardados en este navegador.')).toBeVisible();
   await page.reload();
+  await ajustes.click();
   await expect(casilla).toBeChecked();
   await abreFicha(page, 'Rodaje suave');
 
+  if (!(await casilla.isVisible())) await ajustes.click();
   await page.getByRole('button', { name: 'Borrar mis datos' }).click();
   await expect(page.getByText('Tus datos se han borrado')).toBeVisible();
   expect(await bases()).toEqual([]);

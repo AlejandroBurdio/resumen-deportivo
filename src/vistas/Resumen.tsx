@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { curiosidades, deportesPorHoras } from '../calculo/curiosidades';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { curiosidades } from '../calculo/curiosidades';
+import { movimientosDe, papeles, type Papel } from '../calculo/escenas';
 import {
   CLAVES_METRICA,
   limitesMes,
@@ -15,11 +16,17 @@ import type { Actividad } from '../datos/modelo';
 import { deportesDe, filtra, filtrosAnioAnterior } from '../estado/filtros';
 import { cambiaFiltros, escribeRuta, useRuta } from '../estado/ruta';
 import { con, diaMes, fechaLarga, horaCorta, horasMinutos, km, num, SIN_DATOS } from '../formato';
-import { colorDeporte } from '../ui/colores';
+import { quienSale, useAjustes } from '../ui/ajustes';
+import { fondoEscena } from '../ui/colores';
 import { EnlaceActividad } from '../ui/EnlaceActividad';
 import { Esfera } from '../ui/Esfera';
-import { useCuenta } from '../ui/movimiento';
+import { Figura } from '../ui/Figura';
+import { sinMovimiento, useCuenta } from '../ui/movimiento';
 import { Leyenda, Marca } from '../ui/Piezas';
+import { Discos } from './escenas/Discos';
+import { Estudio } from './escenas/Estudio';
+import { Movimientos } from './escenas/Movimientos';
+import { Andar, Deporte } from './escenas/Salidas';
 import type { PropsVista } from './tipos';
 
 function Cambio({ ahora, antes, anio }: { ahora: number | null; antes: number | null; anio: number }) {
@@ -90,7 +97,50 @@ function useReproduccion(total: number) {
   };
 }
 
-export function Resumen({ datos, actividades, filtros }: PropsVista) {
+/** Barra fija con los deportes: dice en cuál estás y lleva a los demás. */
+function Programa({ lista, raiz }: { lista: readonly Papel[]; raiz: React.RefObject<HTMLDivElement | null> }) {
+  const [visible, setVisible] = useState('');
+  const clave = lista.map((p) => p.clave).join();
+  useEffect(() => {
+    const actos = raiz.current?.querySelectorAll<HTMLElement>('[data-acto]') ?? [];
+    const mira = new IntersectionObserver(
+      (entradas) => {
+        for (const e of entradas) if (e.isIntersecting) setVisible((e.target as HTMLElement).dataset.acto ?? '');
+      },
+      // Cuenta la escena que cruza el centro de la pantalla.
+      { rootMargin: '-50% 0px -50% 0px' },
+    );
+    actos.forEach((x) => { mira.observe(x); });
+    return () => {
+      mira.disconnect();
+    };
+  }, [raiz, clave]);
+  return (
+    <nav className="programa" aria-label="Deportes del año">
+      {lista.map((p) => (
+        <button
+          key={p.clave}
+          type="button"
+          aria-current={p.clave === visible ? 'true' : undefined}
+          onClick={() => {
+            const acto = [...(raiz.current?.querySelectorAll<HTMLElement>('[data-acto]') ?? [])].find((x) => x.dataset.acto === p.clave);
+            acto?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth' });
+          }}
+        >
+          {p.nombre}
+          {p.horas !== null && `, ${con(p.horas, 'h')}`}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+export function Resumen({ datos, actividades, filtros, cliente }: PropsVista) {
+  const raiz = useRef<HTMLDivElement>(null);
+  const { elenco } = useAjustes();
+  const reparto = useMemo(() => papeles(actividades), [actividades]);
+  const box = reparto.find((p) => p.clave === 'fuerza');
+  const ejercicios = useMemo(() => movimientosDe(box?.actividades ?? []), [box]);
   const [elegido, setElegido] = useState<string | null>(null);
   const [metrica, setMetrica] = useState<ClaveMetrica>('horas');
   const { filtros: crudos } = useRuta();
@@ -109,6 +159,11 @@ export function Resumen({ datos, actividades, filtros }: PropsVista) {
 
   const dia = elegido?.startsWith(`${anio}-`) ? elegido : null;
   const delDia = dia === null ? [] : (porDia(delAnio).get(dia) ?? []);
+  const horas = suma(actividades, 'horas');
+  const periodo = typeof filtros.anio === 'number' ? String(filtros.anio) : 'entrenos';
+  const estrella = reparto[0];
+  // En la apertura, un movimiento distinto del que viene justo después.
+  const levanta = ejercicios.lista[0]?.figura === 'sentadilla' ? 'muerto' : 'sentadilla';
   const irAMes = (m: number) => {
     const mes = `${anio}-${String(m + 1).padStart(2, '0')}`;
     const repetido = mesUnico(filtros.desde, filtros.hasta) === mes;
@@ -116,8 +171,47 @@ export function Resumen({ datos, actividades, filtros }: PropsVista) {
   };
 
   return (
-    <div className="resumen">
+    <div className="resumen" ref={raiz}>
+      <section className="escena apertura" style={{ background: fondoEscena(estrella?.figura ?? 'crossfit') }} aria-label="El año">
+        <Figura
+          ejercicio={estrella === undefined ? 'otros' : estrella.figura === 'crossfit' ? levanta : estrella.figura}
+          reparto={elenco === 'alternan' ? 'dos' : elenco}
+          x={0.68}
+          cabeAncho={0.74}
+        />
+        <div className="escena-texto">
+          <h1>{horas === null || horas < 1 ? `Tu ${periodo}` : `${con(horas, 'horas')} de ${periodo}`}</h1>
+          <p>
+            {actividades.length === 0
+              ? 'Ninguna actividad cumple estos filtros.'
+              : `${con(actividades.length, actividades.length === 1 ? 'actividad' : 'actividades')} en ${con(porDia(actividades).size, 'días')}. Baja y verás cada deporte.`}
+          </p>
+        </div>
+      </section>
+
+      {reparto.map((p, i) => {
+        const quien = quienSale(elenco, i);
+        return (
+          <div key={p.clave} data-acto={p.clave}>
+            {p.clave === 'fuerza' ? (
+              <>
+                <Movimientos {...ejercicios} total={p.actividades.length} quien={quien} />
+                <Discos papel={p} quien={quienSale(elenco, i + 1)} />
+                <Estudio papel={p} cliente={cliente} />
+              </>
+            ) : p.clave === 'paseo' && typeof filtros.anio === 'number' ? (
+              <Andar key={anio} papel={p} anio={anio} quien={quien} />
+            ) : (
+              <Deporte key={anio} papel={p} anio={anio} quien={quien} />
+            )}
+          </div>
+        );
+      })}
+
       <div className="tablero" data-tema="oscuro">
+        <div className="tablero-titulo">
+          <h2>{anio}, día a día</h2>
+        </div>
         <div className="reloj">
           <Esfera
             anio={anio}
@@ -129,7 +223,7 @@ export function Resumen({ datos, actividades, filtros }: PropsVista) {
             alElegirMes={irAMes}
           />
           <button type="button" className="boton suave reproducir" onClick={alterna} disabled={delAnio.length === 0}>
-            {hasta === null ? '▶ Ver pasar el año' : '■ Parar'}
+            {hasta === null ? 'Ver pasar el año' : 'Parar'}
           </button>
           <Leyenda deportes={deportesDe(delAnio)} />
         </div>
@@ -198,25 +292,8 @@ export function Resumen({ datos, actividades, filtros }: PropsVista) {
         </div>
       </div>
 
-      {actividades.length > 0 && (
-        <a
-          className="invitacion"
-          data-tema="oscuro"
-          // El color de tu deporte principal, como en el vídeo.
-          style={{ background: colorDeporte(deportesPorHoras(actividades)[0]?.deporte ?? 'otros') }}
-          href={escribeRuta('historia', null, crudos)}>
-          <span>
-            <strong>Tu {typeof filtros.anio === 'number' ? filtros.anio : 'año'}, en vídeo</strong>
-            <span>Míralo, elige las escenas y descárgalo para compartirlo.</span>
-          </span>
-          <span className="boton" aria-hidden="true">
-            ▶ Ver
-          </span>
-        </a>
-      )}
-
       {datosCuriosos.length > 0 && (
-        <section>
+        <section className="dicho">
           <h2>Dicho de otra forma</h2>
           <ul className="curiosidades">
             {datosCuriosos.map((c) => (
@@ -240,8 +317,20 @@ export function Resumen({ datos, actividades, filtros }: PropsVista) {
         </section>
       )}
       {typeof filtros.anio === 'number' && !anteriores && (
-        <p className="nota">No hay actividades de {filtros.anio - 1} con las que comparar.</p>
+        <p className="nota sin-comparar">No hay actividades de {filtros.anio - 1} con las que comparar.</p>
       )}
+      {actividades.length > 0 && (
+        <a className="invitacion" href={escribeRuta('historia', null, crudos)}>
+          <span>
+            <strong>Tu {typeof filtros.anio === 'number' ? filtros.anio : 'año'}, en vídeo</strong>
+            <span>Con estas mismas figuras. Elige las escenas y descárgalo para compartirlo.</span>
+          </span>
+          <span className="boton" aria-hidden="true">
+            Ver el vídeo
+          </span>
+        </a>
+      )}
+      {reparto.length > 1 && <Programa lista={reparto} raiz={raiz} />}
     </div>
   );
 }

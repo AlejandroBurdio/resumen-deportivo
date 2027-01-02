@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { Progreso } from '../datos/modelo';
 import { num } from '../formato';
-import { Adorno } from '../ui/Adorno';
+import { useAjustes } from '../ui/ajustes';
+import { fondoEscena } from '../ui/colores';
+import { Figura } from '../ui/Figura';
 
 export type Carga = { fase: 'espera' } | { fase: 'leyendo'; progreso: Progreso } | { fase: 'error'; mensaje: string };
 
@@ -12,8 +14,33 @@ interface Props {
   alCancelar: () => void;
 }
 
+/** Lo que van haciendo en la portada y el color que les toca. */
+const NUMEROS = [
+  ['sentadilla', 'crossfit'],
+  ['andar', 'andar'],
+  ['bici', 'bici'],
+  ['comba', 'crossfit'],
+  ['correr', 'correr'],
+  ['nadar', 'nadar'],
+  ['senderismo', 'senderismo'],
+  ['yoga', 'yoga'],
+] as const;
+
 export function Inicio({ carga, alElegir, alVerDemo, alCancelar }: Props) {
   const [encima, setEncima] = useState(false);
+  const [numero, setNumero] = useState(0);
+  const { elenco, quietas } = useAjustes();
+  const [ejercicio, fondo] = NUMEROS[numero % NUMEROS.length] ?? NUMEROS[0];
+
+  useEffect(() => {
+    if (quietas) return;
+    const reloj = setInterval(() => {
+      setNumero((n) => n + 1);
+    }, 6000);
+    return () => {
+      clearInterval(reloj);
+    };
+  }, [quietas]);
 
   // Vale soltar el ZIP en cualquier punto: si no, el navegador intentaría abrirlo.
   useEffect(() => {
@@ -42,11 +69,13 @@ export function Inicio({ carga, alElegir, alVerDemo, alCancelar }: Props) {
 
   return (
     <div className="inicio">
-      <section className="portada">
-        <h1>Tu año, en una esfera</h1>
+      <section className="portada escena" style={{ background: fondoEscena(fondo) }}>
+        <Figura ejercicio={ejercicio} reparto={elenco === 'alternan' ? 'dos' : elenco} x={0.73} cabeAncho={0.64} />
+        <div className="escena-texto">
+        <h1>Estos dos repiten tu año</h1>
         <p className="entrada">
-          Arrastra la exportación de Garmin Connect, explora tus entrenos, tu salud y tus récords, y llévate un vídeo de
-          tu año. El ZIP se lee en este navegador: no se sube a ningún sitio.
+          Dales tu exportación de Garmin Connect y harán cada deporte que hayas hecho, con tus números. El ZIP se lee en
+          este navegador: no se sube a ningún sitio.
         </p>
 
         {carga.fase === 'leyendo' ? (
@@ -90,10 +119,10 @@ export function Inicio({ carga, alElegir, alVerDemo, alCancelar }: Props) {
             </button>
           </p>
         )}
+        </div>
       </section>
 
       <section className="pasos">
-        <Adorno />
         <h2>Cómo pedir tu exportación</h2>
         <ol>
           <li>

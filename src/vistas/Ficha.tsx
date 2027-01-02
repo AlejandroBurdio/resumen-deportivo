@@ -1,8 +1,8 @@
 import type { EChartsType } from 'echarts/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { movimientosDe, papelDe } from '../calculo/escenas';
 import { masCercano, proyecta, trazoSvg } from '../calculo/recorrido';
 import type { ClienteDatos } from '../datos/cliente';
-import { DEPORTES } from '../datos/deportes';
 import type { DetalleFit } from '../datos/fit';
 import type { Actividad } from '../datos/modelo';
 import { escribeRuta, useRuta } from '../estado/ruta';
@@ -21,9 +21,11 @@ import {
   velocidad,
   SIN_DATOS,
 } from '../formato';
-import { colorDeporte } from '../ui/colores';
+import { quienSale, useAjustes } from '../ui/ajustes';
+import { colorDeporte, fondoEscena } from '../ui/colores';
+import { Figura } from '../ui/Figura';
 import { eje, Grafica, type Color } from '../ui/Grafica';
-import { Marca, Panel, Vacio } from '../ui/Piezas';
+import { Panel, Vacio } from '../ui/Piezas';
 
 type Estado = { fase: 'leyendo'; mensaje: string } | { fase: 'error'; mensaje: string } | { fase: 'listo'; detalle: DetalleFit | null };
 
@@ -344,6 +346,8 @@ function Originales({ actividad }: { actividad: Actividad }) {
 
 export default function Ficha({ actividad: a, cliente }: { actividad: Actividad; cliente: ClienteDatos }) {
   const { filtros } = useRuta();
+  const { elenco } = useAjustes();
+  const papel = papelDe(a);
   const titulo = useRef<HTMLHeadingElement>(null);
   const estado = useDetalle(cliente, a.inicioUtc);
   const detalle = estado.fase === 'listo' ? estado.detalle : null;
@@ -356,14 +360,17 @@ export default function Ficha({ actividad: a, cliente }: { actividad: Actividad;
 
   return (
     <article className="ficha">
-      <header>
+      <header className="banda" style={{ background: fondoEscena(papel.figura) }}>
+        <div className="banda-texto">
         <a href={escribeRuta('actividades', null, filtros)}>Todas las actividades</a>
         <h1 ref={titulo} tabIndex={-1}>
           {a.nombre ?? 'Actividad sin nombre'}
         </h1>
-        <p className="nota">
-          <Marca deporte={a.deporte} /> {DEPORTES[a.deporte]}, {fechaLarga(a.inicioLocal)}, {horaCorta(a.inicioLocal)}
+        <p>
+          {papel.nombre}, {fechaLarga(a.inicioLocal)}, {horaCorta(a.inicioLocal)}
         </p>
+        </div>
+        <Figura className="banda-figura" ejercicio={papel.figura === 'crossfit' ? (movimientosDe([a]).lista[0]?.figura ?? 'sentadilla') : papel.figura} reparto={quienSale(elenco, a.inicioLocal / 60_000)} />
       </header>
       <Metricas a={a} />
       {a.velocidadCuadra === false && (

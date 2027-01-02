@@ -11,9 +11,9 @@ test('los filtros actualizan todo, se guardan en la URL y se limpian', async ({ 
   const color = () => page.locator('.reloj .leyenda li', { hasText: 'Ciclismo' }).locator('.marca').evaluate((e) => getComputedStyle(e).backgroundColor);
   const antes = await color();
 
-  await page.getByRole('button', { name: 'Ciclismo' }).click();
-  await page.getByRole('button', { name: 'Natación' }).click();
   await page.getByRole('button', { name: 'Más filtros' }).click();
+  await page.getByRole('button', { name: 'Ciclismo', exact: true }).click();
+  await page.getByRole('button', { name: 'Natación', exact: true }).click();
   await page.getByLabel('Distancia (km), mínimo').fill('40');
   await expect(page).toHaveURL(/#\/resumen\?deporte=ciclismo%2Cnatacion&km=40%7E/);
   await expect(estado).not.toHaveText(completo ?? '');
@@ -33,6 +33,42 @@ test('los filtros actualizan todo, se guardan en la URL y se limpian', async ({ 
   await expect(estado).toHaveText(completo ?? 'x');
   await expect(page.getByLabel('Distancia (km), mínimo')).toHaveValue('');
   await expect(page).toHaveURL(/#\/actividades$/);
+});
+
+test('cada deporte tiene su escena y se maneja con teclado', async ({ page }) => {
+  await cargaDemo(page);
+  await expect(page.locator('.apertura .escenario')).toHaveAttribute('data-lista', 'true', { timeout: 20_000 });
+  const ejercicios = page.getByRole('region', { name: 'Ejercicios' });
+  await ejercicios.getByRole('button', { name: /^Peso muerto/ }).click();
+  await expect(ejercicios.getByRole('heading')).toHaveText('Peso muerto');
+  await page.getByRole('button', { name: /^Feb ?rero$/ }).click();
+  await expect(page.getByRole('region', { name: 'Entrenos por meses' })).toContainText(/Febrero: \d+ entrenos?, /);
+
+  const bici = page.getByRole('slider', { name: 'Ciclismo, día a día' });
+  const antes = await bici.getAttribute('aria-valuetext');
+  await bici.focus();
+  await page.keyboard.press('Home');
+  await expect(bici).not.toHaveAttribute('aria-valuetext', antes ?? 'x');
+  await expect(bici).toHaveAttribute('aria-valuetext', /km$/);
+
+  // El estudio lee los FIT solo al acercarse.
+  const estudio = page.getByRole('region', { name: 'Qué WODs haces, según tu pulso' });
+  await estudio.scrollIntoViewIfNeeded();
+  await expect(estudio.getByRole('status')).toHaveText(/^\d+ entrenos con pulso suficiente/, { timeout: 30_000 });
+  await expect(estudio.getByRole('img', { name: /^Pulso de/ })).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Deportes del año' }).getByRole('button', { name: /^Natación/ }).click();
+  await expect(page.getByRole('region', { name: 'Natación' })).toBeInViewport();
+});
+
+test('se elige quién sale y se recuerda', async ({ page }) => {
+  await cargaDemo(page);
+  await page.getByText('Ajustes', { exact: true }).click();
+  await page.locator('.segmentos label', { hasText: 'Chica' }).click();
+  await page.reload();
+  await page.getByText('Ajustes', { exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Chica' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Figuras quietas' })).toBeChecked();
 });
 
 test('la esfera se maneja con teclado y con ratón', async ({ page }) => {
@@ -160,6 +196,7 @@ test.describe('móvil de 360 px', () => {
 
     await abreFicha(page, 'Rodaje suave');
     expect(await desborde(), 'ficha').toBeLessThanOrEqual(0);
+    await page.goto('#/actividades');
 
     await expect(page.getByLabel('Desde')).toBeHidden();
     await page.getByRole('button', { name: /Más filtros/ }).tap();
@@ -170,6 +207,7 @@ test.describe('móvil de 360 px', () => {
   test('se puede elegir un día tocando la esfera', async ({ page }) => {
     await cargaDemo(page);
     const esfera = page.getByRole('slider', { name: 'Días de 2026' });
+    await esfera.scrollIntoViewIfNeeded();
     const caja = await esfera.boundingBox();
     if (!caja) throw new Error('la esfera no se ve');
     await page.touchscreen.tap(caja.x + caja.width * 0.86, caja.y + caja.height / 2);

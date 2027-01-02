@@ -3,7 +3,9 @@ import { borraTodo, guardaZip, recuperaZip } from './datos/almacen';
 import { ClienteDatos } from './datos/cliente';
 import type { Datos } from './datos/modelo';
 import { limpiaFiltros } from './estado/ruta';
-import { Panel } from './Panel';
+import { Navegacion, Panel } from './Panel';
+import { cambiaAjustes, useAjustes } from './ui/ajustes';
+import { Segmentos } from './ui/Piezas';
 import { cambiaTema, useTema } from './ui/tema';
 import { Inicio, type Carga } from './vistas/Inicio';
 
@@ -21,6 +23,20 @@ export function App() {
   const [guardado, setGuardado] = useState(false);
   const [mensaje, setMensaje] = useState('');
   const tema = useTema();
+  const { elenco, quietas } = useAjustes();
+  const ajustes = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const cierraMenu = (e: Event) => {
+      const menu = ajustes.current;
+      if (menu && (e instanceof KeyboardEvent ? e.key === 'Escape' : !menu.contains(e.target as Node))) menu.open = false;
+    };
+    document.addEventListener('pointerdown', cierraMenu);
+    document.addEventListener('keydown', cierraMenu);
+    return () => {
+      document.removeEventListener('pointerdown', cierraMenu);
+      document.removeEventListener('keydown', cierraMenu);
+    };
+  }, []);
 
   const importa = useCallback(async (origen: () => Promise<Blob>, esDemo: boolean) => {
     enCurso.current?.cierra();
@@ -112,34 +128,60 @@ export function App() {
         <a href="#/resumen" className="titulo">
           Resumen deportivo
         </a>
+        {abierto && <Navegacion />}
         {abierto?.esDemo && <span className="etiqueta">Datos de ejemplo</span>}
-        <div className="cabecera-botones">
-          {abierto && !abierto.esDemo && (
+        <details className="ajustes" ref={ajustes}>
+          <summary>Ajustes</summary>
+          <div>
+            <Segmentos
+              etiqueta="Quién sale"
+              valor={elenco}
+              opciones={[
+                ['alternan', 'Los dos'],
+                ['chico', 'Chico'],
+                ['chica', 'Chica'],
+              ]}
+              alCambiar={(v) => {
+                cambiaAjustes({ elenco: v });
+              }}
+            />
             <label className="casilla">
-              <input type="checkbox" checked={guardado} onChange={(e) => void alternaGuardado(e.target.checked)} />
-              Guardar en este navegador
+              <input
+                type="checkbox"
+                checked={quietas}
+                onChange={(e) => {
+                  cambiaAjustes({ quietas: e.target.checked });
+                }}
+              />
+              Figuras quietas
             </label>
-          )}
-          <button
-            type="button"
-            className="boton suave"
-            onClick={() => {
-              cambiaTema(tema === 'oscuro' ? 'claro' : 'oscuro');
-            }}
-          >
-            {tema === 'oscuro' ? 'Modo claro' : 'Modo oscuro'}
-          </button>
-          {abierto?.esDemo && (
-            <button type="button" className="boton suave" onClick={cierra}>
-              Salir de la demo
+            {abierto && !abierto.esDemo && (
+              <label className="casilla">
+                <input type="checkbox" checked={guardado} onChange={(e) => void alternaGuardado(e.target.checked)} />
+                Guardar en este navegador
+              </label>
+            )}
+            <button
+              type="button"
+              className="boton suave"
+              onClick={() => {
+                cambiaTema(tema === 'oscuro' ? 'claro' : 'oscuro');
+              }}
+            >
+              {tema === 'oscuro' ? 'Modo claro' : 'Modo oscuro'}
             </button>
-          )}
-          {((abierto && !abierto.esDemo) || guardado) && (
-            <button type="button" className="boton suave" onClick={() => void borra()}>
-              Borrar mis datos
-            </button>
-          )}
-        </div>
+            {abierto?.esDemo && (
+              <button type="button" className="boton suave" onClick={cierra}>
+                Salir de la demo
+              </button>
+            )}
+            {((abierto && !abierto.esDemo) || guardado) && (
+              <button type="button" className="boton suave" onClick={() => void borra()}>
+                Borrar mis datos
+              </button>
+            )}
+          </div>
+        </details>
       </header>
       <p className="mensaje" role="status">
         {mensaje}
@@ -156,7 +198,12 @@ export function App() {
           />
         </main>
       )}
-      <footer>Proyecto independiente, no afiliado a Garmin</footer>
+      <footer>
+        <p>Proyecto independiente, no afiliado a Garmin</p>
+        <p>
+          Atletas y movimientos: <a href="https://quaternius.com" target="_blank" rel="noopener noreferrer">Quaternius</a>, dominio público
+        </p>
+      </footer>
     </>
   );
 }

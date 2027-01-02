@@ -1,4 +1,5 @@
 import type { Silueta } from '../calculo/recorrido';
+import type { Curva } from '../calculo/wod';
 import type { DetalleFit } from './fit';
 import type { Datos, Progreso } from './modelo';
 
@@ -7,6 +8,8 @@ export interface Operaciones {
   leeFit: { entrada: number; salida: DetalleFit | null };
   /** Silueta del recorrido, sin coordenadas. */
   leeRuta: { entrada: number; salida: Silueta | null };
+  /** Pulso de un entreno, cada diez segundos. */
+  leePulso: { entrada: number; salida: Curva | null };
   leeJson: { entrada: string; salida: unknown };
 }
 export type Operacion = keyof Operaciones;

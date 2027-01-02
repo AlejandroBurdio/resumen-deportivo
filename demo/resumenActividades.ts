@@ -1,5 +1,6 @@
 import { redondea } from './azar.ts';
 import { utcALocal } from './calendario.ts';
+import { ejerciciosDe } from './ejercicios.ts';
 import type { Sesion } from './simulacion.ts';
 
 /*
@@ -58,5 +59,6 @@ export function resumeActividad(sesion: Sesion, activityId: number, userProfileI
     elevationCorrected: false,
     atpActivity: false,
     parent: false,
+    ...ejerciciosDe(sesion),
   };
 }

@@ -159,11 +159,14 @@ export function simula(entreno: Entreno): Sesion {
   let distancia = 0;
   let pulso = 82;
   const pulsoObjetivo = deporte.pulso + azar.normal() * 5;
+  // Un WOD va por rondas y una sesión de fuerza, por series con descanso.
+  const ronda = deporte.tipo === 'hiit' ? azar.entre(14, 34) : azar.entre(18, 26);
+  const empuje = deporte.tipo === 'hiit' ? azar.entre(0.1, 0.5) : 0.34;
   for (let i = 0; i <= tramos; i++) {
     const crono = i * PASO;
     const velocidad = velocidades[Math.min(i, tramos - 1)] ?? null;
     if (i > 0) distancia += (velocidades[i - 1] ?? 0) * PASO;
-    const esfuerzo = velocidad !== null && objetivo !== null ? velocidad / objetivo - 1 : 0.12 * Math.sin(i / 9);
+    const esfuerzo = velocidad !== null && objetivo !== null ? velocidad / objetivo - 1 : empuje * Math.sin((2 * Math.PI * i) / ronda);
     pulso += (pulsoObjetivo + esfuerzo * 70 + (8 * i) / tramos - pulso) * 0.09 + azar.normal() * 0.6;
     const punto = recorrido?.(distancia);
     muestras.push({

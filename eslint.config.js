@@ -5,7 +5,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'test-results', 'playwright-report', 'datos-privados'] },
+  { ignores: ['dist', 'coverage', 'test-results', 'playwright-report', 'datos-privados', 'bocetos'] },
   js.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],
@@ -35,5 +35,7 @@ export default tseslint.config(
       ],
     },
   },
+  // Modelos y movimientos portados de los bocetos: geometría, sin datos de nadie.
+  { files: ['src/figuras/modelo/*.js'], languageOptions: { globals: globals.browser }, rules: { 'no-unused-vars': 'off' } },
   { files: ['scripts/**/*.mjs', '*.js'], languageOptions: { globals: globals.node } },
 );

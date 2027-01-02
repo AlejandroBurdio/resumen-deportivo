@@ -25,15 +25,15 @@ function candidatos(semana: number, mes: number): [ClaveDeporte, number][] {
   const verano = mes >= 5 && mes <= 8;
   switch (semana) {
     case 1:
-      return [['fuerza', 0.55]];
+      return [['fuerza', 0.45], ['hiit', 0.6]];
     case 2:
       return [['carrera', 0.8]];
     case 3:
-      return verano ? [['natacion', 0.75]] : [['fuerza', 0.5], ['natacion', 0.25]];
+      return verano ? [['natacion', 0.75]] : [['hiit', 0.55], ['natacion', 0.35]];
     case 4:
-      return [['carrera', 0.7]];
+      return [['carrera', 0.45], ['hiit', 0.6]];
     case 5:
-      return [['paseo', 0.3]];
+      return [['hiit', 0.55], ['paseo', 0.5]];
     case 6:
       return [['ciclismo', verano ? 0.65 : 0.4], ['trail', 0.6]];
     default:

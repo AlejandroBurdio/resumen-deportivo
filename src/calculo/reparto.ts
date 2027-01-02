@@ -22,11 +22,16 @@ const DEPORTES: readonly (readonly [RegExp, string])[] = [
   [/box|martial|mma/, 'boxeo'],
   [/danc|zumba/, 'baile'],
   [/jump_?rope/, 'comba'],
-  [/strength|hiit|cardio|training|fitness|amrap|emom|tabata|crossfit/, 'crossfit'],
+  [/hiit|amrap|emom|tabata|crossfit/, 'hiit'],
+  [/strength/, 'fuerza'],
+  [/cardio|training|fitness/, 'jacks'],
 ];
 
-/** 'crossfit' no es una figura sino un grupo: dentro van sus ejercicios. */
 export const figuraDe = (tipo: string | null): string => DEPORTES.find(([r]) => r.test(normaliza(tipo)))?.[1] ?? 'otros';
+
+/** Fuerza y HIIT son grupos de ejercicios: cuando hay que enseñar uno solo, sale este. */
+const GESTOS: Record<string, string> = { fuerza: 'sentadilla', hiit: 'comba' };
+export const gestoDe = (figura: string): string => GESTOS[figura] ?? figura;
 
 interface Ejercicio {
   nombre: string;
@@ -142,6 +147,8 @@ const TIPOS: readonly (readonly [RegExp, string])[] = [
   [/pilates/, 'Pilates'],
   [/elliptical/, 'Elíptica'],
   [/stair/, 'Escaleras'],
+  [/cardio/, 'Cardio'],
+  [/fitness_equipment/, 'Máquinas de gimnasio'],
   [/^other$|^$|generic|uncategorized/, 'Otras actividades'],
 ];
 

@@ -75,7 +75,7 @@ export function BarraFiltros({ breve, filtros: f, version, anios, deportes, enco
           {abierta ? 'Menos filtros' : `Más filtros${activos > 0 ? ` (${activos})` : ''}`}
         </button>
         {cuentaActivos({ ...f, anio: null }) > 0 && (
-          <button type="button" className="boton suave" onClick={limpiaFiltros}>
+          <button type="button" className="boton suave limpiar" onClick={limpiaFiltros}>
             Limpiar
           </button>
         )}

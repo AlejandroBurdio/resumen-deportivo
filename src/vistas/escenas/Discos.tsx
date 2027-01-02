@@ -1,14 +1,16 @@
 import { useMemo, useRef, useState } from 'react';
-import { claseDeBox, titular, type Papel } from '../../calculo/escenas';
+import { movimientosDe, titular, type Papel } from '../../calculo/escenas';
 import { masAlto } from '../../calculo/curiosidades';
 import type { Pilas } from '../../figuras/pilas';
 import type { Quien, Teatro } from '../../figuras/teatro';
-import { con, horasMinutos, MESES, NOMBRES_MES, num } from '../../formato';
+import { escribeRuta, useRuta } from '../../estado/ruta';
+import { con, horasMinutos, MESES, NOMBRES_MES } from '../../formato';
+import { COLORES, fondoEscena } from '../../ui/colores';
 import { Escenario } from '../../ui/Figura';
 
 const mesDe = (dia: string) => Number(dia.slice(5, 7)) - 1;
 
-/** El año en el box: un disco por entreno, apilados por meses. */
+/** Un deporte de gimnasio: un disco por entreno, apilados por meses. */
 export function Discos({ papel, quien }: { papel: Papel; quien: Quien }) {
   const meses = useMemo(
     () =>
@@ -18,16 +20,8 @@ export function Discos({ papel, quien }: { papel: Papel; quien: Quien }) {
       }),
     [papel],
   );
-  const clases = useMemo(() => {
-    const cuenta = new Map<string, { nombre: string; color: string; n: number }>();
-    for (const a of papel.actividades) {
-      const c = claseDeBox(a);
-      const previa = cuenta.get(c.nombre);
-      if (previa) previa.n++;
-      else cuenta.set(c.nombre, { ...c, n: 1 });
-    }
-    return [...cuenta.values()].sort((a, b) => b.n - a.n);
-  }, [papel]);
+  const conEjercicios = useMemo(() => movimientosDe(papel.actividades).lista.length > 0, [papel]);
+  const { filtros } = useRuta();
   const [elegido, setElegido] = useState<number | null>(null);
   const mes = elegido ?? masAlto(meses.map((m) => m.duracion)) ?? 0;
   const pilas = useRef<{ de: Papel; teatro: Teatro; escena: Pilas } | null>(null);
@@ -35,12 +29,12 @@ export function Discos({ papel, quien }: { papel: Papel; quien: Quien }) {
   const { n, duracion } = meses[mes] ?? { n: 0, duracion: 0 };
 
   return (
-    <section className="escena" style={{ background: '#f9d257' }} aria-label="Entrenos por meses">
+    <section className="escena" style={{ background: fondoEscena(papel.figura) }} aria-label={`${papel.nombre}, mes a mes`}>
       <Escenario
         clave={`${papel.actividades.length} ${mes} ${quien}`}
         pinta={({ figuras, ancho, alto, t, dt, giro }) => {
           if (pilas.current?.de !== papel || pilas.current.teatro !== figuras.teatro) {
-            const discos = papel.actividades.map((a) => ({ mes: mesDe(a.dia), duracion: a.duracion ?? 0, color: claseDeBox(a).color }));
+            const discos = papel.actividades.map((a) => ({ mes: mesDe(a.dia), duracion: a.duracion ?? 0, color: COLORES[papel.deporte] }));
             pilas.current = { de: papel, teatro: figuras.teatro, escena: new figuras.modulos.pilas.Pilas(figuras.teatro, discos) };
           }
           const vertical = ancho < alto;
@@ -61,14 +55,9 @@ export function Discos({ papel, quien }: { papel: Papel; quien: Quien }) {
       <div className="escena-texto">
         <h2>{titulo}</h2>
         <p>{texto}</p>
-        <ul className="discos-clases">
-          {clases.map((c) => (
-            <li key={c.nombre}>
-              <span className="marca" style={{ background: c.color }} aria-hidden="true" />
-              {c.nombre}, {num(c.n)}
-            </li>
-          ))}
-        </ul>
+        {conEjercicios && (
+          <a href={escribeRuta('actividades', null, { ...filtros, deportes: [papel.deporte] }, 'ejercicios')}>Ver qué ejercicios hiciste</a>
+        )}
       </div>
       <div className="escena-mandos">
         <p aria-live="polite">

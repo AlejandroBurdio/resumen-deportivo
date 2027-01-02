@@ -1,19 +1,42 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Papel } from '../../calculo/escenas';
-import { CLASES, estudia, FUERTE, PASO_CURVA, pulsoDeReferencia, type ClaseWod, type Curva } from '../../calculo/wod';
+import { CLASES, estudia, FUERTE, PASO_CURVA, type ClaseWod, type Curva } from '../../calculo/wod';
 import type { ClienteDatos } from '../../datos/cliente';
 import type { Actividad } from '../../datos/modelo';
 import { usePulsos } from '../../datos/pulsos';
 import { con, diaMes, horasMinutos, num } from '../../formato';
 import { EnlaceActividad } from '../../ui/EnlaceActividad';
 
-const EXPLICA: Record<ClaseWod, string> = {
-  seguido: 'Seis minutos o más sin bajar del 80 % de tu pulso máximo. Lo normal en un AMRAP o un WOD por tiempo.',
-  rondas: 'El pulso sube fuerte, baja y vuelve a subir. Lo normal en un EMOM, un Tabata o rondas con descanso.',
-  series: 'Sube y baja sin llegar arriba: levantar, descansar y repetir.',
-  suave: 'Casi sin cambios y lejos de tu máximo: técnica, movilidad o recuperación.',
+interface Guia {
+  titulo: string;
+  entrada: string;
+  /** El primero con entrenos es el que se abre. */
+  orden: readonly ClaseWod[];
+  explica: Record<ClaseWod, string>;
+}
+
+const HIIT: Guia = {
+  titulo: 'Cómo son tus HIIT, según tu pulso',
+  entrada: 'Garmin guarda «HIIT», pero no si fue AMRAP, EMOM o por tiempo. Esto sale de mirar cómo sube y baja tu pulso en cada sesión.',
+  orden: ['seguido', 'rondas', 'series', 'suave'],
+  explica: {
+    seguido: 'Seis minutos o más sin bajar del 80 % de tu pulso máximo. Lo normal en un AMRAP o un WOD por tiempo.',
+    rondas: 'El pulso sube fuerte, baja y vuelve a subir. Lo normal en un EMOM, un Tabata o rondas con descanso.',
+    series: 'Sube y baja sin llegar arriba: esfuerzos cortos con descanso de sobra.',
+    suave: 'Casi sin cambios y lejos de tu máximo: técnica, movilidad o recuperación.',
+  },
 };
-const ORDEN = Object.keys(CLASES) as ClaseWod[];
+const FUERZA: Guia = {
+  titulo: 'Cómo entrenas la fuerza, según tu pulso',
+  entrada: 'Garmin guarda «Fuerza», pero no si fueron series pesadas o un WOD con barra. Esto sale de mirar cómo sube y baja tu pulso en cada entreno.',
+  orden: ['series', 'rondas', 'seguido', 'suave'],
+  explica: {
+    series: 'Sube y baja sin llegar arriba: levantar, descansar y repetir.',
+    rondas: 'El pulso sube fuerte, baja y vuelve a subir. Lo normal en un circuito o en series con poco descanso.',
+    seguido: 'Seis minutos o más sin bajar del 80 % de tu pulso máximo. Más parecido a un WOD que a levantar con calma.',
+    suave: 'Casi sin cambios y lejos de tu máximo: técnica, accesorios o descansos largos.',
+  },
+};
 const [ANCHO, ALTO] = [600, 180];
 
 interface Estudiado {
@@ -49,7 +72,9 @@ function CurvaPulso({ de, maximo }: { de: Estudiado; maximo: number }) {
 }
 
 /** Lo que el pulso cuenta de cada WOD, porque el reloj no guarda qué tipo fue. */
-export function Estudio({ papel, cliente }: { papel: Papel; cliente: ClienteDatos }) {
+export function Estudio({ papel, maximo, cliente }: { papel: Papel; maximo: number | null; cliente: ClienteDatos }) {
+  const guia = papel.clave === 'hiit' ? HIIT : FUERZA;
+  const idTitulo = useId();
   const seccion = useRef<HTMLElement>(null);
   const [activo, setActivo] = useState(false);
   useEffect(() => {
@@ -68,7 +93,6 @@ export function Estudio({ papel, cliente }: { papel: Papel; cliente: ClienteDato
   }, []);
 
   const { curvas, hechas, total } = usePulsos(cliente, papel.actividades, activo);
-  const maximo = useMemo(() => pulsoDeReferencia(papel.actividades), [papel]);
   const listas = useMemo(() => {
     const porClase: Record<ClaseWod, Estudiado[]> = { seguido: [], rondas: [], series: [], suave: [] };
     if (maximo === null) return porClase;
@@ -84,23 +108,23 @@ export function Estudio({ papel, cliente }: { papel: Papel; cliente: ClienteDato
   const [puesto, setPuesto] = useState(0);
 
   if (maximo === null || total === 0) return null;
-  const elegida = clase ?? ORDEN.find((c) => listas[c].length > 0) ?? 'seguido';
+  const elegida = clase ?? guia.orden.find((c) => listas[c].length > 0) ?? 'seguido';
   const lista = listas[elegida];
   const actual = lista[Math.min(puesto, lista.length - 1)];
-  const mayor = Math.max(1, ...ORDEN.map((c) => listas[c].length));
+  const mayor = Math.max(1, ...guia.orden.map((c) => listas[c].length));
 
   return (
-    <section ref={seccion} className="escena estudio" aria-labelledby="estudio-titulo">
+    <section ref={seccion} className="escena estudio" aria-labelledby={idTitulo}>
       <div className="escena-texto">
-        <h2 id="estudio-titulo">Qué WODs haces, según tu pulso</h2>
-        <p>Garmin guarda «HIIT» o «Fuerza», pero no si fue AMRAP, EMOM o por tiempo. Esto sale de mirar cómo sube y baja tu pulso en cada entreno.</p>
+        <h2 id={idTitulo}>{guia.titulo}</h2>
+        <p>{guia.entrada}</p>
         <p className="menor" role="status">
           {hechas < total ? `Leyendo entrenos: ${num(hechas)} de ${num(total)}` : `${con(curvas.length, 'entrenos')} con pulso suficiente, de ${num(papel.actividades.length)}.`}
         </p>
       </div>
       <div className="estudio-datos">
         <ul className="estudio-clases">
-          {ORDEN.map((c) => (
+          {guia.orden.map((c) => (
             <li key={c}>
               <button
                 type="button"
@@ -120,7 +144,7 @@ export function Estudio({ papel, cliente }: { papel: Papel; cliente: ClienteDato
             </li>
           ))}
         </ul>
-        <p>{EXPLICA[elegida]}</p>
+        <p>{guia.explica[elegida]}</p>
         {actual && (
           <div className="estudio-wod">
             <CurvaPulso de={actual} maximo={maximo} />

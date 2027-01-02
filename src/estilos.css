@@ -21,6 +21,7 @@
   --trail: light-dark(#ee7fac, #e24d8b);
   --paseo: light-dark(#008a17, #0aac23);
   --fuerza: light-dark(#f2a600, #d28e05);
+  --hiit: light-dark(#a3123a, #d23b52);
   --otros: light-dark(#877e6d, #9a907e);
 
   --fase-profundo: light-dark(#1757ac, #1f66c2);
@@ -350,6 +351,12 @@ footer {
   .filtros-principales > [role='status'] {
     flex: 1 1 0;
     min-width: 0;
+  }
+  /* Con «Limpiar» a la vista, el recuento no cabe al lado: baja a su propia línea. */
+  .filtros-principales:has(.limpiar) > [role='status'] {
+    flex-basis: 100%;
+    order: 1;
+    min-height: 0;
   }
   .cabecera {
     column-gap: 0.625rem;
@@ -1163,6 +1170,11 @@ fieldset {
 .segmentos label {
   position: relative;
 }
+.ajustes .segmentos {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  width: 100%;
+}
 .segmentos span {
   display: flex;
   align-items: center;
@@ -1639,6 +1651,54 @@ h3 {
   }
 }
 
+/* --- Ejercicios, dentro de Actividades --- */
+.partes {
+  display: flex;
+  gap: 1.5rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--linea);
+}
+.partes a {
+  padding: 0.625rem 0;
+  border-bottom: 3px solid transparent;
+  font-weight: 600;
+  text-decoration: none;
+}
+.partes a:hover {
+  border-color: var(--borde);
+}
+.partes a[aria-current] {
+  border-color: var(--texto);
+}
+.ejercicios {
+  min-height: 34rem;
+  padding-inline: clamp(1rem, 3vw, 2rem);
+}
+@media (max-width: 47.99rem) {
+  /* La tarima termina donde empieza la lista. */
+  .ejercicios > .escenario {
+    height: calc(100% - 9rem);
+  }
+}
+.ejercicios .escena-lista {
+  margin-inline: calc(-1 * clamp(1rem, 3vw, 2rem));
+  padding-inline: clamp(1rem, 3vw, 2rem);
+}
+@media (min-width: 48rem) {
+  .ejercicios .escena-lista {
+    max-height: 32rem;
+    margin: 0;
+    padding: 0;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+}
+.ejercicios-entrenos {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
 .tira {
   position: relative;
   height: 3.5rem;
@@ -1692,19 +1752,6 @@ h3 {
   }
 }
 
-.discos-clases {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-}
-.discos-clases li {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.discos-clases .marca {
-  border-radius: 50%;
-}
 .meses-box {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));

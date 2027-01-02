@@ -1,6 +1,7 @@
 import type { EChartsType } from 'echarts/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { movimientosDe, papelDe } from '../calculo/escenas';
+import { gestoDe } from '../calculo/reparto';
 import { masCercano, proyecta, trazoSvg } from '../calculo/recorrido';
 import type { ClienteDatos } from '../datos/cliente';
 import type { DetalleFit } from '../datos/fit';
@@ -348,6 +349,7 @@ export default function Ficha({ actividad: a, cliente }: { actividad: Actividad;
   const { filtros } = useRuta();
   const { elenco } = useAjustes();
   const papel = papelDe(a);
+  const ejercicios = useMemo(() => movimientosDe([a]).lista, [a]);
   const titulo = useRef<HTMLHeadingElement>(null);
   const estado = useDetalle(cliente, a.inicioUtc);
   const detalle = estado.fase === 'listo' ? estado.detalle : null;
@@ -370,7 +372,7 @@ export default function Ficha({ actividad: a, cliente }: { actividad: Actividad;
           {papel.nombre}, {fechaLarga(a.inicioLocal)}, {horaCorta(a.inicioLocal)}
         </p>
         </div>
-        <Figura className="banda-figura" ejercicio={papel.figura === 'crossfit' ? (movimientosDe([a]).lista[0]?.figura ?? 'sentadilla') : papel.figura} reparto={quienSale(elenco, a.inicioLocal / 60_000)} />
+        <Figura className="banda-figura" ejercicio={ejercicios[0]?.figura ?? gestoDe(papel.figura)} reparto={quienSale(elenco, a.inicioLocal / 60_000)} />
       </header>
       <Metricas a={a} />
       {a.velocidadCuadra === false && (
@@ -395,6 +397,30 @@ export default function Ficha({ actividad: a, cliente }: { actividad: Actividad;
           <Vacio>El ZIP no incluye el registro del reloj de esta actividad: no hay recorrido, gráficas ni vueltas.</Vacio>
         ))}
       <div className="rejilla">
+        {ejercicios.length > 0 && (
+          <Panel titulo="Ejercicios" nota="Los que reconoció el reloj">
+            <div className="desplazable" tabIndex={0} role="region" aria-label="Tabla de ejercicios">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Ejercicio</th>
+                    <th scope="col">Series</th>
+                    <th scope="col">Repeticiones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ejercicios.map((e) => (
+                    <tr key={e.clave}>
+                      <td>{e.nombre}</td>
+                      <td>{e.series === 0 ? SIN_DATOS : num(e.series)}</td>
+                      <td>{e.reps === null ? SIN_DATOS : num(e.reps)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        )}
         <Panel titulo="Zonas de pulso">
           {zonas ? <Zonas {...zonas} /> : <Vacio>Sin datos de pulso.</Vacio>}
         </Panel>

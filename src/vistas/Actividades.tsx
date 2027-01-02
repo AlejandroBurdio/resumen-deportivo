@@ -1,16 +1,41 @@
 import { useMemo, useState } from 'react';
 import { aCsv } from '../calculo/csv';
+import { movimientosDe } from '../calculo/escenas';
 import { COLUMNAS, ordena, type ClaveColumna } from '../calculo/tabla';
 import { descarga } from '../ui/descarga';
 import { EnlaceActividad } from '../ui/EnlaceActividad';
 import { CabeceraOrdenable, Paginas } from '../ui/Paginas';
 import { Marca, Vacio } from '../ui/Piezas';
+import { escribeRuta, useRuta } from '../estado/ruta';
+import { Ejercicios } from './Ejercicios';
 import type { PropsVista } from './tipos';
 
 const POR_PAGINA = 25;
 const CLAVES = Object.keys(COLUMNAS) as ClaveColumna[];
 
-export function Actividades({ actividades, filtros }: PropsVista) {
+export function Actividades(props: PropsVista) {
+  const { seccion, filtros } = useRuta();
+  const enEjercicios = seccion === 'ejercicios';
+  // Quien solo corre o nada no necesita esta parte.
+  const hay = useMemo(() => movimientosDe(props.datos.actividades).lista.length > 0, [props.datos]);
+  return (
+    <>
+      {(hay || enEjercicios) && (
+        <nav className="partes" aria-label="Partes de Actividades">
+          <a href={escribeRuta('actividades', null, filtros)} aria-current={enEjercicios ? undefined : 'page'}>
+            Lista
+          </a>
+          <a href={escribeRuta('actividades', null, filtros, 'ejercicios')} aria-current={enEjercicios ? 'page' : undefined}>
+            Ejercicios
+          </a>
+        </nav>
+      )}
+      {enEjercicios ? <Ejercicios actividades={props.actividades} /> : <Lista {...props} />}
+    </>
+  );
+}
+
+function Lista({ actividades, filtros }: PropsVista) {
   const [orden, setOrden] = useState<{ columna: ClaveColumna; descendente: boolean }>({
     columna: 'fecha',
     descendente: true,

@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { abreFicha, cargaDemo, VISTAS } from './ayuda';
+import { abreFicha, actividad, cargaDemo, subeZip, VISTAS, zipCon } from './ayuda';
 
 test('los filtros actualizan todo, se guardan en la URL y se limpian', async ({ page }) => {
   await cargaDemo(page);
@@ -38,11 +38,12 @@ test('los filtros actualizan todo, se guardan en la URL y se limpian', async ({ 
 test('cada deporte tiene su escena y se maneja con teclado', async ({ page }) => {
   await cargaDemo(page);
   await expect(page.locator('.apertura .escenario')).toHaveAttribute('data-lista', 'true', { timeout: 20_000 });
-  const ejercicios = page.getByRole('region', { name: 'Ejercicios' });
-  await ejercicios.getByRole('button', { name: /^Peso muerto/ }).click();
-  await expect(ejercicios.getByRole('heading')).toHaveText('Peso muerto');
-  await page.getByRole('button', { name: /^Feb ?rero$/ }).click();
-  await expect(page.getByRole('region', { name: 'Entrenos por meses' })).toContainText(/Febrero: \d+ entrenos?, /);
+  // Fuerza y HIIT van cada uno por su lado.
+  for (const deporte of ['HIIT', 'Fuerza']) {
+    const meses = page.getByRole('region', { name: `${deporte}, mes a mes` });
+    await meses.getByRole('button', { name: /^Feb ?rero$/ }).click();
+    await expect(meses).toContainText(/Febrero: (\d+ entrenos?, |sin entrenos)/);
+  }
 
   const bici = page.getByRole('slider', { name: 'Ciclismo, día a día' });
   const antes = await bici.getAttribute('aria-valuetext');
@@ -52,13 +53,43 @@ test('cada deporte tiene su escena y se maneja con teclado', async ({ page }) =>
   await expect(bici).toHaveAttribute('aria-valuetext', /km$/);
 
   // El estudio lee los FIT solo al acercarse.
-  const estudio = page.getByRole('region', { name: 'Qué WODs haces, según tu pulso' });
+  const estudio = page.getByRole('region', { name: 'Cómo son tus HIIT, según tu pulso' });
   await estudio.scrollIntoViewIfNeeded();
   await expect(estudio.getByRole('status')).toHaveText(/^\d+ entrenos con pulso suficiente/, { timeout: 30_000 });
   await expect(estudio.getByRole('img', { name: /^Pulso de/ })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'Deportes del año' }).getByRole('button', { name: /^Natación/ }).click();
   await expect(page.getByRole('region', { name: 'Natación' })).toBeInViewport();
+});
+
+test('los ejercicios están en Actividades y llevan a sus entrenos', async ({ page }) => {
+  await cargaDemo(page);
+  await page.getByRole('region', { name: 'HIIT, mes a mes' }).getByRole('link', { name: 'Ver qué ejercicios hiciste' }).click();
+  await expect(page).toHaveURL(/#\/actividades\/ejercicios\?.*deporte=hiit/);
+  const ejercicios = page.getByRole('region', { name: 'Ejercicios' });
+  await ejercicios.getByRole('button', { name: /^Peso muerto/ }).click();
+  await expect(ejercicios.getByRole('heading')).toHaveText('Peso muerto');
+  // Cambiar un filtro no saca de la página.
+  await page.getByRole('button', { name: 'Fuerza', exact: true }).click();
+  await expect(page).toHaveURL(/#\/actividades\/ejercicios\?/);
+  await page.getByRole('region', { name: 'Tabla de entrenos' }).getByRole('link').first().click();
+  await expect(page.getByRole('region', { name: 'Tabla de ejercicios' })).toBeVisible();
+});
+
+test('el perfil de Garmin decide quién sale, sin guardarlo', async ({ page }) => {
+  await page.goto('');
+  const zip = (perfil: object) => zipCon([actividad(1, '2026-03-01')], perfil);
+  await subeZip(page, await zip({ gender: 'FEMALE' }));
+  await page.getByText('Ajustes', { exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Según mi perfil' })).toBeChecked();
+  await expect(page.getByText('Sale la chica, según tu perfil de Garmin.')).toBeVisible();
+  await page.getByText('Figuras quietas').click();
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/FEMALE|mujer|chica/);
+
+  await page.reload();
+  await subeZip(page, await zip({ displayName: 'Ana' }));
+  await page.getByText('Ajustes', { exact: true }).click();
+  await expect(page.getByText('Estos datos no dicen el sexo: salen los dos.')).toBeVisible();
 });
 
 test('se elige quién sale y se recuerda', async ({ page }) => {
@@ -167,7 +198,7 @@ for (const tema of ['light', 'dark'] as const) {
     await page.goto('');
     await revisa('inicio');
     await cargaDemo(page);
-    for (const vista of VISTAS) {
+    for (const vista of ['actividades/ejercicios', ...VISTAS]) {
       await page.goto(`#/${vista}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
       await revisa(vista);
@@ -185,7 +216,7 @@ test.describe('móvil de 360 px', () => {
     await page.goto('');
     expect(await desborde()).toBeLessThanOrEqual(0);
     await cargaDemo(page);
-    for (const vista of VISTAS) {
+    for (const vista of ['actividades/ejercicios', ...VISTAS]) {
       await page.goto(`#/${vista}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
       expect(await desborde(), vista).toBeLessThanOrEqual(0);

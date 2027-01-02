@@ -27,21 +27,24 @@ const FIGURA: Record<ClaveDeporte, string> = {
   senderismo: 'senderismo',
   trail: 'trail',
   paseo: 'andar',
-  fuerza: 'crossfit',
+  fuerza: 'fuerza',
+  hiit: 'hiit',
   otros: 'otros',
 };
 
-/** Yoga o remo no son lo mismo que levantar una barra: salen del cajón en el que los agrupan las gráficas. */
+/** Los de gimnasio se cuentan por entrenos, no por distancia. */
+export const esDeGimnasio = (clave: string): boolean => clave === 'fuerza' || clave === 'hiit';
+
+/** Yoga, remo o pádel salen con su nombre, no en el cajón de «otros» en el que los agrupan las gráficas. */
 export function papelDe(a: Actividad): { clave: string; nombre: string; figura: string } {
-  const figura = figuraDe(a.tipo);
-  if (a.deporte !== 'otros' && !(a.deporte === 'fuerza' && figura !== 'crossfit')) {
+  if (a.deporte !== 'otros') {
     return { clave: a.deporte, nombre: DEPORTES[a.deporte], figura: FIGURA[a.deporte] };
   }
   const nombre = nombreTipo(a.tipo);
-  return { clave: nombre, nombre, figura: figura === 'crossfit' ? 'otros' : figura };
+  return { clave: nombre, nombre, figura: figuraDe(a.tipo) };
 }
 
-/** Los deportes, de más a menos horas; los de gimnasio siempre abren si son de los principales. */
+/** Los deportes, de más a menos horas; los de gimnasio abren si están entre los tres primeros. */
 export function papeles(actividades: readonly Actividad[]): Papel[] {
   const grupos = new Map<string, Papel>();
   for (const a of actividades) {
@@ -69,9 +72,8 @@ export function papeles(actividades: readonly Actividad[]): Papel[] {
     const fuera = new Set(resto);
     lista.splice(0, lista.length, ...lista.filter((p) => !fuera.has(p)), papel);
   }
-  const box = lista.findIndex((p) => p.clave === 'fuerza');
-  if (box > 0 && box < 3) lista.unshift(...lista.splice(box, 1));
-  return lista;
+  const delante = lista.slice(0, 3).filter((p) => esDeGimnasio(p.clave));
+  return [...delante, ...lista.filter((p) => !delante.includes(p))];
 }
 
 /** Metros que avanza una rueda de carretera en una vuelta. */
@@ -114,7 +116,9 @@ export function titular(p: Papel): { titulo: string; texto: string } {
       if (kms) return { titulo: `${kms} ${p.clave === 'trail' ? 'corriendo por el monte' : 'de sendero'}`, texto: junta(veces(n, 'salida', 'salidas'), horas, subida === null ? null : `${con(subida, 'm')} de subida`) };
       break;
     case 'fuerza':
-      return { titulo: `${veces(n, 'entreno', 'entrenos')} en el box`, texto: 'Cada disco es un entreno y su grosor, lo que duró.' };
+      return { titulo: `${veces(n, 'entreno', 'entrenos')} de fuerza`, texto: 'Cada disco es un entreno y su grosor, lo que duró.' };
+    case 'hiit':
+      return { titulo: `${veces(n, 'sesión', 'sesiones')} de HIIT`, texto: 'Cada disco es una sesión y su grosor, lo que duró.' };
   }
   return { titulo: `${p.nombre}, ${veces(n, 'vez', 'veces')}`, texto: junta(enDias.replace(/^e/, 'E'), horas, kms) };
 }
@@ -128,11 +132,13 @@ export interface Movimiento {
   /** null si el reloj no contó repeticiones. */
   reps: number | null;
   series: number;
+  /** En qué entrenos salió. */
+  entrenos: { actividad: Actividad; reps: number | null; series: number }[];
 }
 
 /** Los ejercicios que reconoció el reloj, por días. */
 export function movimientosDe(actividades: readonly Actividad[]): { lista: Movimiento[]; conEjercicios: number } {
-  const lista = new Map<string, Movimiento & { en: Set<string> }>();
+  const lista = new Map<string, Movimiento>();
   let conEjercicios = 0;
   for (const a of actividades) {
     let alguno = false;
@@ -143,16 +149,25 @@ export function movimientosDe(actividades: readonly Actividad[]): { lista: Movim
       const reps = positivo(s.reps);
       let m = lista.get(e.clave);
       if (!m) {
-        m = { ...e, dias: 0, reps: null, series: 0, en: new Set() };
+        m = { ...e, dias: 0, reps: null, series: 0, entrenos: [] };
         lista.set(e.clave, m);
       }
-      m.en.add(a.dia);
-      if (reps !== null) m.reps = (m.reps ?? 0) + reps;
-      m.series += positivo(s.sets) ?? 0;
+      let suyo = m.entrenos.at(-1);
+      if (suyo?.actividad !== a) {
+        suyo = { actividad: a, reps: null, series: 0 };
+        m.entrenos.push(suyo);
+      }
+      const series = positivo(s.sets) ?? 0;
+      m.series += series;
+      suyo.series += series;
+      if (reps !== null) {
+        m.reps = (m.reps ?? 0) + reps;
+        suyo.reps = (suyo.reps ?? 0) + reps;
+      }
     }
     if (alguno) conEjercicios++;
   }
-  const salida = [...lista.values()].map(({ en, ...m }) => ({ ...m, dias: en.size }));
+  const salida = [...lista.values()].map((m) => ({ ...m, dias: new Set(m.entrenos.map((x) => x.actividad.dia)).size }));
   return { lista: salida.sort((a, b) => b.dias - a.dias || (b.reps ?? 0) - (a.reps ?? 0)), conEjercicios };
 }
 
@@ -162,13 +177,4 @@ export function horasPorDia(actividades: readonly Actividad[], anio: number): nu
   const total = Math.round((Date.UTC(anio + 1, 0, 1) - inicio) / DIA_MS);
   const dias = porDia(actividades);
   return Array.from({ length: total }, (_, i) => suma(dias.get(diaDe(inicio + i * DIA_MS)) ?? [], 'horas') ?? 0);
-}
-
-/** Color de los discos según cómo los guarda el reloj. */
-export function claseDeBox(a: Actividad): { nombre: string; color: string } {
-  const t = (a.tipo ?? '').toLowerCase();
-  if (t.includes('hiit')) return { nombre: 'HIIT', color: '#e0301e' };
-  if (t.includes('strength')) return { nombre: 'Fuerza', color: '#1b1815' };
-  if (t.includes('cardio')) return { nombre: 'Cardio', color: '#2447d6' };
-  return { nombre: 'Otros', color: '#f6f3ea' };
 }

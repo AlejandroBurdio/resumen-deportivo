@@ -5,7 +5,7 @@ import type { Sierra } from '../figuras/sierra';
 import { suaviza } from '../figuras/suaviza';
 import type { Reparto } from '../figuras/teatro';
 import { DIAS_SEMANA, MESES, NOMBRES_MES, con, num } from '../formato';
-import { fondoEscena } from '../ui/colores';
+import { COLORES, FONDO_ANIO, fondoEscena } from '../ui/colores';
 import { escenaEn, POR_MOVIMIENTO, type Escena, type Guion } from './guion';
 
 /*
@@ -15,24 +15,14 @@ import { escenaEn, POR_MOVIMIENTO, type Escena, type Guion } from './guion';
 
 const TINTA = '#1b1710';
 const PAPEL = '#fff4d6';
-/** Los colores de cada deporte, como en la web. */
-const CLAROS: Record<ClaveDeporte, string> = {
-  natacion: '#00a890',
-  carrera: '#f47230',
-  ciclismo: '#257de0',
-  senderismo: '#6a4ce2',
-  trail: '#ee7fac',
-  paseo: '#008a17',
-  fuerza: '#f2a600',
-  otros: '#877e6d',
-};
 /** Sobre tinta. */
 const OSCUROS: Record<ClaveDeporte, string> = {
-  ...CLAROS,
+  ...COLORES,
   ciclismo: '#338ced',
   senderismo: '#9887ef',
   trail: '#e24d8b',
   paseo: '#0aac23',
+  hiit: '#d23b52',
   otros: '#9a907e',
 };
 
@@ -192,7 +182,7 @@ function decorado(e: Escena, figuras: Figuras): { sierra?: Sierra; pilas?: Pilas
   if (d?.de !== figuras) {
     d = { de: figuras };
     if (e.clave === 'deportes' && e.andado) d.sierra = new figuras.modulos.sierra.Sierra(figuras.teatro, e.andado);
-    if (e.clave === 'crossfit' && e.parte === 'discos') d.pilas = new figuras.modulos.pilas.Pilas(figuras.teatro, e.discos);
+    if (e.clave === 'gimnasio') d.pilas = new figuras.modulos.pilas.Pilas(figuras.teatro, e.discos);
     decorados.set(e, d);
   }
   return d;
@@ -229,7 +219,7 @@ function pinta(l: Lienzo, g: Guion, e: Escena, t: number): void {
   const z = zona(l);
   const fondo = FONDO(e, t);
   const tinta = fondo === TINTA ? PAPEL : TINTA;
-  const DEPORTE = fondo === TINTA ? OSCUROS : CLAROS;
+  const DEPORTE = fondo === TINTA ? OSCUROS : COLORES;
   c.fillStyle = fondo;
   c.fillRect(0, 0, w, h);
   const titulo = (s: string) => {
@@ -272,20 +262,21 @@ function pinta(l: Lienzo, g: Guion, e: Escena, t: number): void {
       }
       break;
     }
-    case 'crossfit': {
+    case 'ejercicios': {
       const r = reparte(l);
-      if (e.parte === 'movimientos') {
-        const i = Math.min(e.movimientos.length - 1, Math.floor(t / POR_MOVIMIENTO));
-        const m = e.movimientos[i];
-        if (!m) break;
-        // Cada movimiento tiene su propia entrada.
-        const suyo = t - i * POR_MOVIMIENTO;
-        actua(l, r.figura, suyo, m.figura, m.quien, -0.12 + suyo * 0.1);
-        texto(l, e.titulo, z.x, z.arriba + 46, { tam: 46, color: tinta, max: r.texto.ancho, alfa: entra(t, 0.1, 0.4) });
-        const fin = titular(l, m.nombre, z.x - 4, z.arriba + 90, { tam: 150, max: r.texto.ancho, lineas: 2, color: tinta, t: suyo });
-        texto(l, m.dato, z.x, fin + 84, { tam: 50, color: tinta, max: r.texto.ancho, alfa: entra(suyo, 0.3, 0.4) });
-        break;
-      }
+      const i = Math.min(e.movimientos.length - 1, Math.floor(t / POR_MOVIMIENTO));
+      const m = e.movimientos[i];
+      if (!m) break;
+      // Cada movimiento tiene su propia entrada.
+      const suyo = t - i * POR_MOVIMIENTO;
+      actua(l, r.figura, suyo, m.figura, m.quien, -0.12 + suyo * 0.1);
+      texto(l, e.titulo, z.x, z.arriba + 46, { tam: 46, color: tinta, max: r.texto.ancho, alfa: entra(t, 0.1, 0.4) });
+      const fin = titular(l, m.nombre, z.x - 4, z.arriba + 90, { tam: 150, max: r.texto.ancho, lineas: 2, color: tinta, t: suyo });
+      texto(l, m.dato, z.x, fin + 84, { tam: 50, color: tinta, max: r.texto.ancho, alfa: entra(suyo, 0.3, 0.4) });
+      break;
+    }
+    case 'gimnasio': {
+      const r = reparte(l);
       const { figuras } = l;
       const pilas = figuras && decorado(e, figuras).pilas;
       if (pilas) {
@@ -511,13 +502,12 @@ function pinta(l: Lienzo, g: Guion, e: Escena, t: number): void {
 
 function FONDO(e: Escena, t: number): string {
   switch (e.clave) {
-    case 'portada': {
-      const i = Math.min(e.figuras.length - 1, Math.floor((t / e.segundos) * e.figuras.length));
-      return fondoEscena(e.figuras[i] ?? 'crossfit');
-    }
-    case 'crossfit':
-      // Alterna los dos amarillos para marcar cada cambio de movimiento.
-      return e.parte === 'discos' || Math.floor(t / POR_MOVIMIENTO) % 2 === 1 ? '#f9d257' : fondoEscena('crossfit');
+    case 'portada':
+      return FONDO_ANIO;
+    case 'ejercicios':
+      // Dos fondos por turnos para marcar cada cambio de ejercicio.
+      return fondoEscena(Math.floor(t / POR_MOVIMIENTO) % 2 === 1 ? 'hiit' : 'fuerza');
+    case 'gimnasio':
     case 'deportes':
     case 'records':
       return fondoEscena(e.figura);

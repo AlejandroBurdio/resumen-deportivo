@@ -27,8 +27,9 @@ describe('reparto', () => {
     ['treadmill_running', 'correr'],
     ['indoor_cycling', 'bici'],
     ['lap_swimming', 'nadar'],
-    ['strength_training', 'crossfit'],
-    ['hiit', 'crossfit'],
+    ['strength_training', 'fuerza'],
+    ['hiit', 'hiit'],
+    ['indoor_cardio', 'jacks'],
     ['indoor_rowing', 'remo'],
     ['padel', 'raqueta'],
     ['resort_skiing_snowboarding', 'esqui'],
@@ -57,18 +58,20 @@ describe('reparto', () => {
 });
 
 describe('escenas del resumen', () => {
-  it('saca el yoga del grupo de fuerza y deja el box delante', () => {
+  it('separa fuerza, HIIT y yoga, y abre con los de gimnasio', () => {
     const lista = papeles([
       actividad('hiit'),
+      actividad('strength_training', { duration: 2_400_000 }),
       actividad('yoga', { duration: 1_800_000 }),
       actividad('running', { duration: 7_200_000, distance: 1_000_000 }),
     ]);
     expect(lista.map((p) => [p.clave, p.figura])).toEqual([
-      ['fuerza', 'crossfit'],
+      ['hiit', 'hiit'],
+      ['fuerza', 'fuerza'],
       ['carrera', 'correr'],
       ['Yoga', 'yoga'],
     ]);
-    expect(lista.map((p) => titular(p).titulo)).toEqual(['1 entreno en el box', '25 vueltas a una pista de atletismo', 'Yoga, 1 vez']);
+    expect(lista.map((p) => titular(p).titulo)).toEqual(['1 sesión de HIIT', '1 entreno de fuerza', '25 vueltas a una pista de atletismo', 'Yoga, 1 vez']);
   });
 
   it('junta en una sola escena los deportes sueltos que no caben', () => {
@@ -87,7 +90,7 @@ describe('escenas del resumen', () => {
     ]);
     expect(conEjercicios).toBe(2);
     expect(lista).toMatchObject([
-      { nombre: 'Sentadilla', dias: 1, reps: 50, series: 5 },
+      { nombre: 'Sentadilla', dias: 1, reps: 50, series: 5, entrenos: [{ reps: 30, series: 3 }, { reps: 20, series: 2 }] },
       { nombre: 'Plancha', dias: 1, reps: null },
     ]);
   });

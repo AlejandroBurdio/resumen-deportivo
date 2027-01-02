@@ -3,10 +3,11 @@ export const DEPORTES = {
   natacion: 'Natación',
   carrera: 'Carrera',
   ciclismo: 'Ciclismo',
-  fuerza: 'CrossFit y fuerza',
+  paseo: 'Caminar',
   senderismo: 'Senderismo',
   trail: 'Trail',
-  paseo: 'Caminar',
+  fuerza: 'Fuerza',
+  hiit: 'HIIT',
   otros: 'Otros',
 } as const;
 
@@ -25,7 +26,8 @@ const REGLAS: [RegExp, ClaveDeporte][] = [
   [/swim/, 'natacion'],
   [/hiking|mountaineering|rucking/, 'senderismo'],
   [/walking|^walk$/, 'paseo'],
-  [/strength|fitness_equipment|cardio|hiit|elliptical|stair|pilates|yoga|training/, 'fuerza'],
+  [/hiit|amrap|emom|tabata|crossfit/, 'hiit'],
+  [/strength/, 'fuerza'],
 ];
 
 export function clasifica(tipo: string | null): ClaveDeporte {

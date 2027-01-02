@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extraeActividades, normalizaActividad, reuneActividades } from './actividades';
 import { clasifica } from './deportes';
-import { clasificaFichero } from './exportacion';
+import { clasificaFichero, leeSexo } from './exportacion';
 import { AcumuladorSalud } from './salud';
 
 const BASE = {
@@ -118,5 +118,10 @@ it('reconoce los ficheros por su nombre, no por su ruta', () => {
   expect(clasificaFichero('UDSFile_2026-01-01_2026-04-10.json')).toBe('resumenes');
   expect(clasificaFichero('a/2026_sleepData.json')).toBe('sueno');
   expect(clasificaFichero('a/2026_healthStatusData.json')).toBe('nocturnas');
-  expect(clasificaFichero('a/user_profile.json')).toBeNull();
+  expect(clasificaFichero('a/user_profile.json')).toBe('perfil');
+  expect(clasificaFichero('a/user_settings.json')).toBeNull();
+});
+
+it('solo lee el sexo del perfil si lo dice claramente', () => {
+  expect([{ gender: 'MALE' }, { gender: 'female' }, { gender: null }, { gender: 'OTHER' }, {}, null, [1]].map(leeSexo)).toEqual(['hombre', 'mujer', null, null, null, null, null]);
 });

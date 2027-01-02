@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { curiosidades } from '../calculo/curiosidades';
-import { movimientosDe, papeles, type Papel } from '../calculo/escenas';
+import { esDeGimnasio, papeles, type Papel } from '../calculo/escenas';
+import { gestoDe } from '../calculo/reparto';
 import {
   CLAVES_METRICA,
   limitesMes,
@@ -12,12 +13,13 @@ import {
   suma,
   type ClaveMetrica,
 } from '../calculo/resumen';
+import { pulsoDeReferencia } from '../calculo/wod';
 import type { Actividad } from '../datos/modelo';
 import { deportesDe, filtra, filtrosAnioAnterior } from '../estado/filtros';
 import { cambiaFiltros, escribeRuta, useRuta } from '../estado/ruta';
 import { con, diaMes, fechaLarga, horaCorta, horasMinutos, km, num, SIN_DATOS } from '../formato';
 import { quienSale, useAjustes } from '../ui/ajustes';
-import { fondoEscena } from '../ui/colores';
+import { FONDO_ANIO } from '../ui/colores';
 import { EnlaceActividad } from '../ui/EnlaceActividad';
 import { Esfera } from '../ui/Esfera';
 import { Figura } from '../ui/Figura';
@@ -25,7 +27,6 @@ import { sinMovimiento, useCuenta } from '../ui/movimiento';
 import { Leyenda, Marca } from '../ui/Piezas';
 import { Discos } from './escenas/Discos';
 import { Estudio } from './escenas/Estudio';
-import { Movimientos } from './escenas/Movimientos';
 import { Andar, Deporte } from './escenas/Salidas';
 import type { PropsVista } from './tipos';
 
@@ -128,7 +129,7 @@ function Programa({ lista, raiz }: { lista: readonly Papel[]; raiz: React.RefObj
           }}
         >
           {p.nombre}
-          {p.horas !== null && `, ${con(p.horas, 'h')}`}
+          {p.horas !== null && `, ${con(p.horas, 'h', p.horas < 1 ? 1 : 0)}`}
         </button>
       ))}
     </nav>
@@ -139,8 +140,8 @@ export function Resumen({ datos, actividades, filtros, cliente }: PropsVista) {
   const raiz = useRef<HTMLDivElement>(null);
   const { elenco } = useAjustes();
   const reparto = useMemo(() => papeles(actividades), [actividades]);
-  const box = reparto.find((p) => p.clave === 'fuerza');
-  const ejercicios = useMemo(() => movimientosDe(box?.actividades ?? []), [box]);
+  // El pulso máximo es de la persona, no de cada deporte.
+  const pulsoMaximo = useMemo(() => pulsoDeReferencia(datos.actividades), [datos]);
   const [elegido, setElegido] = useState<string | null>(null);
   const [metrica, setMetrica] = useState<ClaveMetrica>('horas');
   const { filtros: crudos } = useRuta();
@@ -162,8 +163,6 @@ export function Resumen({ datos, actividades, filtros, cliente }: PropsVista) {
   const horas = suma(actividades, 'horas');
   const periodo = typeof filtros.anio === 'number' ? String(filtros.anio) : 'entrenos';
   const estrella = reparto[0];
-  // En la apertura, un movimiento distinto del que viene justo después.
-  const levanta = ejercicios.lista[0]?.figura === 'sentadilla' ? 'muerto' : 'sentadilla';
   const irAMes = (m: number) => {
     const mes = `${anio}-${String(m + 1).padStart(2, '0')}`;
     const repetido = mesUnico(filtros.desde, filtros.hasta) === mes;
@@ -172,9 +171,9 @@ export function Resumen({ datos, actividades, filtros, cliente }: PropsVista) {
 
   return (
     <div className="resumen" ref={raiz}>
-      <section className="escena apertura" style={{ background: fondoEscena(estrella?.figura ?? 'crossfit') }} aria-label="El año">
+      <section className="escena apertura" style={{ background: FONDO_ANIO }} aria-label="El año">
         <Figura
-          ejercicio={estrella === undefined ? 'otros' : estrella.figura === 'crossfit' ? levanta : estrella.figura}
+          ejercicio={gestoDe(estrella?.figura ?? 'otros')}
           reparto={elenco === 'alternan' ? 'dos' : elenco}
           x={0.68}
           cabeAncho={0.74}
@@ -193,11 +192,10 @@ export function Resumen({ datos, actividades, filtros, cliente }: PropsVista) {
         const quien = quienSale(elenco, i);
         return (
           <div key={p.clave} data-acto={p.clave}>
-            {p.clave === 'fuerza' ? (
+            {esDeGimnasio(p.clave) ? (
               <>
-                <Movimientos {...ejercicios} total={p.actividades.length} quien={quien} />
-                <Discos papel={p} quien={quienSale(elenco, i + 1)} />
-                <Estudio papel={p} cliente={cliente} />
+                <Discos papel={p} quien={quien} />
+                <Estudio papel={p} maximo={pulsoMaximo} cliente={cliente} />
               </>
             ) : p.clave === 'paseo' && typeof filtros.anio === 'number' ? (
               <Andar key={anio} papel={p} anio={anio} quien={quien} />

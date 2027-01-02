@@ -69,6 +69,8 @@ export interface FicheroJson {
 }
 
 export interface Datos {
+  /** El que dice el perfil de Garmin; solo sirve para elegir la figura. */
+  sexo: 'hombre' | 'mujer' | null;
   actividades: Actividad[];
   dias: DiaSalud[];
   ficheros: FicheroJson[];

@@ -2,7 +2,7 @@ import { BlobReader, configure, TextWriter, ZipReader, type FileEntry } from '@z
 import { extraeActividades, reuneActividades } from './actividades';
 import type { DetalleFit } from './fit';
 import { IndiceFit } from './indiceFit';
-import type { Registro } from './lectura';
+import { esRegistro, texto, type Registro } from './lectura';
 import type { Datos, Progreso } from './modelo';
 import { AcumuladorSalud } from './salud';
 
@@ -12,13 +12,14 @@ configure({ useWebWorkers: false });
 /** Error con un mensaje pensado para mostrarse tal cual. */
 export class ErrorImportacion extends Error {}
 
-type Clase = 'actividades' | 'resumenes' | 'sueno' | 'nocturnas';
+type Clase = 'actividades' | 'resumenes' | 'sueno' | 'nocturnas' | 'perfil';
 
 const PATRONES: [RegExp, Clase][] = [
   [/summarizedActivities[^/]*\.json$/i, 'actividades'],
   [/(^|\/)UDSFile[^/]*\.json$/i, 'resumenes'],
   [/sleepData[^/]*\.json$/i, 'sueno'],
   [/healthStatusData[^/]*\.json$/i, 'nocturnas'],
+  [/(^|\/)user_profile\.json$/i, 'perfil'],
 ];
 
 const MENSAJES: Record<Clase, string> = {
@@ -26,7 +27,13 @@ const MENSAJES: Record<Clase, string> = {
   resumenes: 'Leyendo el resumen diario',
   sueno: 'Leyendo el sueño',
   nocturnas: 'Leyendo las métricas nocturnas',
+  perfil: 'Leyendo el perfil',
 };
+
+export function leeSexo(json: unknown): Datos['sexo'] {
+  const valor = esRegistro(json) ? texto(json.gender)?.toUpperCase() : null;
+  return valor === 'MALE' ? 'hombre' : valor === 'FEMALE' ? 'mujer' : null;
+}
 
 /** Límite por fichero JSON, para que un ZIP manipulado no agote la memoria. */
 const MAXIMO_JSON = 300 * 1024 * 1024;
@@ -92,6 +99,7 @@ export class Exportacion {
     const salud = new AcumuladorSalud();
     const avisos: string[] = [];
     let leidos = 0;
+    let sexo: Datos['sexo'] = null;
 
     for (const { ruta, bytes, clase } of conocidos) {
       const avanza = (parcial: number) => {
@@ -105,7 +113,8 @@ export class Exportacion {
         if (clase === 'actividades') for (const r of extraeActividades(json)) crudas.push(r);
         else if (clase === 'resumenes') salud.agregaResumenes(json);
         else if (clase === 'sueno') salud.agregaSueno(json);
-        else salud.agregaNocturnas(json);
+        else if (clase === 'nocturnas') salud.agregaNocturnas(json);
+        else sexo = leeSexo(json);
       } catch {
         avisos.push(`No se ha podido leer ${ruta.split('/').at(-1) ?? ruta}.`);
       }
@@ -119,6 +128,7 @@ export class Exportacion {
       throw new ErrorImportacion('El ZIP se ha leído, pero no contiene actividades ni datos de salud.');
     }
     return {
+      sexo,
       actividades,
       dias,
       ficheros: ficheros.map(({ ruta, bytes, clase }) => ({ ruta, bytes, interpretado: clase !== null })),

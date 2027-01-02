@@ -4,7 +4,7 @@ import { ClienteDatos } from './datos/cliente';
 import type { Datos } from './datos/modelo';
 import { limpiaFiltros } from './estado/ruta';
 import { Navegacion, Panel } from './Panel';
-import { cambiaAjustes, useAjustes } from './ui/ajustes';
+import { cambiaAjustes, usaPerfil, useAjustes } from './ui/ajustes';
 import { Segmentos } from './ui/Piezas';
 import { cambiaTema, useTema } from './ui/tema';
 import { Inicio, type Carga } from './vistas/Inicio';
@@ -23,7 +23,7 @@ export function App() {
   const [guardado, setGuardado] = useState(false);
   const [mensaje, setMensaje] = useState('');
   const tema = useTema();
-  const { elenco, quietas } = useAjustes();
+  const { eleccion, quietas } = useAjustes();
   const ajustes = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const cierraMenu = (e: Event) => {
@@ -51,6 +51,7 @@ export function App() {
         if (vigente()) setCarga({ fase: 'leyendo', progreso });
       });
       if (!vigente()) return;
+      usaPerfil(datos.sexo);
       setAbierto({ datos, cliente, esDemo, zip });
       setCarga({ fase: 'espera' });
     } catch (error) {
@@ -110,6 +111,7 @@ export function App() {
   const cierra = () => {
     enCurso.current?.cierra();
     enCurso.current = null;
+    usaPerfil(null);
     setAbierto(null);
     setCarga({ fase: 'espera' });
     window.location.hash = '#/resumen';
@@ -135,16 +137,26 @@ export function App() {
           <div>
             <Segmentos
               etiqueta="Quién sale"
-              valor={elenco}
+              valor={eleccion}
               opciones={[
+                ['perfil', 'Según mi perfil'],
                 ['alternan', 'Los dos'],
                 ['chico', 'Chico'],
                 ['chica', 'Chica'],
               ]}
               alCambiar={(v) => {
-                cambiaAjustes({ elenco: v });
+                cambiaAjustes({ eleccion: v });
               }}
             />
+            {eleccion === 'perfil' && (
+              <p className="nota">
+                {!abierto
+                  ? 'Al abrir tu ZIP saldrá quien diga tu perfil de Garmin.'
+                  : abierto.datos.sexo === null
+                    ? 'Estos datos no dicen el sexo: salen los dos.'
+                    : `Sale ${abierto.datos.sexo === 'hombre' ? 'el chico' : 'la chica'}, según tu perfil de Garmin.`}
+              </p>
+            )}
             <label className="casilla">
               <input
                 type="checkbox"

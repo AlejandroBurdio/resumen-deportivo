@@ -17,6 +17,8 @@ export interface Ruta {
   vista: Vista;
   /** Actividad abierta, si hay alguna. */
   actividad: string | null;
+  /** Parte de la vista, como los ejercicios dentro de Actividades. */
+  seccion: string | null;
   filtros: Filtros;
   /** Cambia cuando los filtros no vienen del propio formulario, para que se vuelva a pintar. */
   version: number;
@@ -32,14 +34,15 @@ export function leeRuta(hash: string, version = 0): Ruta {
   return {
     vista: Object.hasOwn(VISTAS, vista) ? (vista as Vista) : 'resumen',
     actividad: vista === 'actividad' && id ? decodeURIComponent(id) : null,
+    seccion: vista !== 'actividad' && id ? id : null,
     filtros: leeFiltros(new URLSearchParams(consulta)),
     version,
   };
 }
 
-export function escribeRuta(vista: Vista, actividad: string | null, filtros: Filtros): string {
+export function escribeRuta(vista: Vista, actividad: string | null, filtros: Filtros, seccion: string | null = null): string {
   const consulta = escribeFiltros(filtros).toString();
-  const camino = actividad === null ? vista : `actividad/${encodeURIComponent(actividad)}`;
+  const camino = actividad === null ? (seccion === null ? vista : `${vista}/${encodeURIComponent(seccion)}`) : `actividad/${encodeURIComponent(actividad)}`;
   return `#/${camino}${consulta ? `?${consulta}` : ''}`;
 }
 
@@ -80,7 +83,7 @@ export function cambiaFiltros(cambio: Partial<Filtros>, repinta = false): void {
     version: previa.version + (repinta ? 1 : 0),
   };
   try {
-    history.replaceState(null, '', escribeRuta(actual.vista, actual.actividad, actual.filtros));
+    history.replaceState(null, '', escribeRuta(actual.vista, actual.actividad, actual.filtros, actual.seccion));
   } catch {
     // Safari limita los cambios seguidos de URL; el estado en memoria sigue siendo correcto.
   }

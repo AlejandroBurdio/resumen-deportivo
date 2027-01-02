@@ -25,14 +25,15 @@ export async function abreFicha(page: Page, texto: string): Promise<void> {
   await expect(page.getByRole('img', { name: /a lo largo de la actividad/ })).toBeVisible({ timeout: 20_000 });
 }
 
-/** ZIP mínimo con las actividades indicadas. */
-export async function zipCon(actividades: object[]): Promise<Buffer> {
+/** ZIP mínimo con las actividades indicadas y, si hace falta, un perfil. */
+export async function zipCon(actividades: object[], perfil?: object): Promise<Buffer> {
   configure({ useWebWorkers: false });
   const zip = new ZipWriter(new BlobWriter());
   await zip.add(
     'DI_CONNECT/x_0_summarizedActivities.json',
     new TextReader(JSON.stringify([{ summarizedActivitiesExport: actividades }])),
   );
+  if (perfil) await zip.add('DI_CONNECT/DI-Connect-User/user_profile.json', new TextReader(JSON.stringify(perfil)));
   return Buffer.from(await (await zip.close()).arrayBuffer());
 }
 

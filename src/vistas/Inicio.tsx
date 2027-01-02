@@ -16,10 +16,10 @@ interface Props {
 
 /** Lo que van haciendo en la portada y el color que les toca. */
 const NUMEROS = [
-  ['sentadilla', 'crossfit'],
+  ['sentadilla', 'fuerza'],
   ['andar', 'andar'],
   ['bici', 'bici'],
-  ['comba', 'crossfit'],
+  ['comba', 'hiit'],
   ['correr', 'correr'],
   ['nadar', 'nadar'],
   ['senderismo', 'senderismo'],

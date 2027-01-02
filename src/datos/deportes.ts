@@ -3,10 +3,10 @@ export const DEPORTES = {
   natacion: 'Natación',
   carrera: 'Carrera',
   ciclismo: 'Ciclismo',
+  fuerza: 'CrossFit y fuerza',
   senderismo: 'Senderismo',
   trail: 'Trail',
   paseo: 'Caminar',
-  fuerza: 'CrossFit y fuerza',
   otros: 'Otros',
 } as const;
 

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { DEPORTES, type ClaveDeporte } from '../datos/deportes';
-import { cuentaActivos, type Filtros, type Rango } from '../estado/filtros';
+import { cuentaActivos, type Filtros, type Grupo, type Rango } from '../estado/filtros';
 import { cambiaFiltros, limpiaFiltros } from '../estado/ruta';
 import { limitesMes, mesUnico } from '../calculo/resumen';
-import { MESES, num } from '../formato';
+import { MESES } from '../formato';
 import { Marca, Selector } from './Piezas';
 
 function CampoRango({ etiqueta, rango, alCambiar }: { etiqueta: string; rango: Rango; alCambiar: (r: Rango) => void }) {
@@ -40,13 +40,16 @@ interface Props {
   version: number;
   anios: readonly number[];
   deportes: readonly ClaveDeporte[];
-  encontradas: number;
-  total: number;
+  /** Los que tienen sentido en la página abierta. */
+  grupos: readonly Grupo[];
+  /** Cuánto queda tras filtrar. */
+  estado: string;
 }
 
-export function BarraFiltros({ breve, filtros: f, version, anios, deportes, encontradas, total }: Props) {
+export function BarraFiltros({ breve, filtros: f, version, anios, deportes, grupos, estado }: Props) {
   const [abierta, setAbierta] = useState(false);
   const activos = cuentaActivos({ ...f, anio: null, deportes: [] });
+  const [conFechas, conDeportes, conDetalle] = [grupos.includes('fechas'), grupos.includes('deportes') && deportes.length > 1, grupos.includes('detalle')];
   const limites = typeof f.anio === 'number' ? { min: `${f.anio}-01-01`, max: `${f.anio}-12-31` } : {};
 
   return (
@@ -61,8 +64,9 @@ export function BarraFiltros({ breve, filtros: f, version, anios, deportes, enco
           }}
         />
         <p role="status" className="filtros-estado">
-          {num(encontradas)} de {num(total)} actividades
+          {estado}
         </p>
+        {(conFechas || conDetalle) && (
         <button
           type="button"
           className="boton suave"
@@ -72,17 +76,18 @@ export function BarraFiltros({ breve, filtros: f, version, anios, deportes, enco
             setAbierta(!abierta);
           }}
         >
-          {abierta ? 'Menos filtros' : `Más filtros${activos > 0 ? ` (${activos})` : ''}`}
+          {conDetalle ? (abierta ? 'Menos filtros' : `Más filtros${activos > 0 ? ` (${activos})` : ''}`) : 'Elegir fechas'}
         </button>
+        )}
         {cuentaActivos({ ...f, anio: null }) > 0 && (
-          <button type="button" className="boton suave limpiar" onClick={limpiaFiltros}>
+          <button type="button" className="boton suave limpiar" onClick={() => { limpiaFiltros(grupos); }}>
             Limpiar
           </button>
         )}
       </div>
       {(abierta || !breve || activos > 0 || f.deportes.length > 0) && (
         <div className="filtros-rapidos">
-        <div className="chips" role="group" aria-label="Deportes">
+        {conDeportes && <div className="chips" role="group" aria-label="Deportes">
           {deportes.map((d) => (
             <button
               key={d}
@@ -99,8 +104,8 @@ export function BarraFiltros({ breve, filtros: f, version, anios, deportes, enco
               {DEPORTES[d]}
             </button>
           ))}
-        </div>
-        {typeof f.anio === 'number' && (
+        </div>}
+        {conFechas && typeof f.anio === 'number' && (
           <div className="meses" role="group" aria-label="Meses">
             {MESES.map((m, i) => {
               const mes = `${f.anio ?? ''}-${String(i + 1).padStart(2, '0')}`;
@@ -122,7 +127,7 @@ export function BarraFiltros({ breve, filtros: f, version, anios, deportes, enco
         )}
         </div>
       )}
-      <div id="mas-filtros" className="filtros-extra" data-abierta={abierta} key={version}>
+      {(conFechas || conDetalle) && <div id="mas-filtros" className="filtros-extra" data-abierta={abierta} key={version}>
         <label className="campo">
           <span>Desde</span>
           <input
@@ -145,6 +150,7 @@ export function BarraFiltros({ breve, filtros: f, version, anios, deportes, enco
             }}
           />
         </label>
+        {conDetalle && <>
         <CampoRango etiqueta="Distancia (km)" rango={f.distancia} alCambiar={(distancia) => { cambiaFiltros({ distancia }); }} />
         <CampoRango etiqueta="Duración (min)" rango={f.duracion} alCambiar={(duracion) => { cambiaFiltros({ duracion }); }} />
         <CampoRango etiqueta="Pulso medio" rango={f.pulso} alCambiar={(pulso) => { cambiaFiltros({ pulso }); }} />
@@ -159,7 +165,8 @@ export function BarraFiltros({ breve, filtros: f, version, anios, deportes, enco
             }}
           />
         </label>
-      </div>
+        </>}
+      </div>}
     </search>
   );
 }

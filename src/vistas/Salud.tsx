@@ -1,6 +1,5 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  agrupaSueno,
   COMPARADAS,
   comparaEntreno,
   diasSeguidos,
@@ -8,10 +7,12 @@ import {
   type ClaveComparada,
 } from '../calculo/salud';
 import type { DiaSalud } from '../datos/modelo';
-import { enFechas } from '../estado/filtros';
+import { DEPORTES, type ClaveDeporte } from '../datos/deportes';
+import { deportesDe, enFechas } from '../estado/filtros';
 import { con, fechaCorta, horasMinutos, MESES, num, SIN_DATOS } from '../formato';
 import { aviso, eje, Grafica, TablaDatos, type Color } from '../ui/Grafica';
-import { Panel, Vacio } from '../ui/Piezas';
+import { Panel, Selector, Vacio } from '../ui/Piezas';
+import { Sueno } from './Sueno';
 import type { PropsVista } from './tipos';
 
 const fecha = (dia: string) => fechaCorta(Date.parse(dia));
@@ -124,76 +125,6 @@ function Diaria({ titulo, dias, series, escribe }: PropsDiaria) {
   );
 }
 
-const FASES = [
-  ['profundo', 'Profundo', 'fase-profundo'],
-  ['ligero', 'Ligero', 'fase-ligero'],
-  ['rem', 'REM', 'fase-rem'],
-  ['despierto', 'Despierto', 'fase-despierto'],
-] as const;
-
-/** A partir de este número de noches las barras serían ilegibles. */
-const MAXIMO_NOCHES = 100;
-
-function Sueno({ dias, porSemana }: { dias: readonly DiaSalud[]; porSemana: boolean }) {
-  const grupos = useMemo(() => agrupaSueno(dias, porSemana), [dias, porSemana]);
-  const opcion = useCallback(
-    (color: Color) => ({
-      grid: { left: 8, right: 8, top: 12, bottom: 4, containLabel: true },
-      xAxis: {
-        type: 'category',
-        data: grupos.map((g) => g.dia),
-        ...eje(color),
-        splitLine: { show: false },
-        axisLabel: {
-          ...eje(color).axisLabel,
-          formatter: (d: string) => `${Number(d.slice(8))} ${MESES[Number(d.slice(5, 7)) - 1] ?? ''}`,
-        },
-      },
-      yAxis: { type: 'value', ...eje(color), axisLabel: { ...eje(color).axisLabel, formatter: (v: number) => `${num(v)} h` } },
-      tooltip: {
-        ...aviso(color),
-        trigger: 'axis',
-        axisPointer: { type: 'shadow', shadowStyle: { color: color('linea'), opacity: 0.5 } },
-        formatter: (puntos: { dataIndex: number }[]) => {
-          const g = grupos[puntos[0]?.dataIndex ?? 0];
-          if (!g) return '';
-          const titulo = porSemana ? `Semana del ${fecha(g.dia)}, ${g.noches} noches` : fecha(g.dia);
-          return [titulo, ...FASES.map(([f, nombre]) => `${nombre}: ${horasMinutos(g[f])}`)].join('\n');
-        },
-      },
-      series: FASES.map(([f, nombre, tono]) => ({
-        type: 'bar',
-        name: nombre,
-        stack: 'noche',
-        barCategoryGap: '25%',
-        emphasis: { focus: 'series' },
-        itemStyle: { color: color(tono), borderColor: color('superficie'), borderWidth: 0.5, borderRadius: f === 'despierto' ? [6, 6, 0, 0] : 0 },
-        data: grupos.map((g) => (g[f] === null ? null : g[f] / 3600)),
-      })),
-    }),
-    [grupos, porSemana],
-  );
-  if (grupos.every((g) => g.noches === 0)) return <Vacio>Sin datos de sueño en el periodo elegido.</Vacio>;
-  return (
-    <>
-      <ul className="leyenda">
-        {FASES.map(([f, nombre, tono]) => (
-          <li key={f}>
-            <span className="marca" style={{ background: `var(--${tono})` }} aria-hidden="true" />
-            {nombre}
-          </li>
-        ))}
-      </ul>
-      <Grafica etiqueta={`Fases del sueño por ${porSemana ? 'semana' : 'noche'}`} opcion={opcion} alto={280} />
-      <TablaDatos
-        titulo="Fases del sueño"
-        columnas={[porSemana ? 'Semana del' : 'Noche', 'Noches con datos', ...FASES.map(([, nombre]) => nombre)]}
-        filas={grupos.map((g) => [fecha(g.dia), num(g.noches), ...FASES.map(([f]) => horasMinutos(g[f]))])}
-      />
-    </>
-  );
-}
-
 const ESCRIBE: Record<ClaveComparada, (v: number | null) => string> = {
   pasos: (v) => num(v),
   pulsoReposo: (v) => con(v, 'ppm', 1),
@@ -227,23 +158,19 @@ const entero = (v: number | null) => num(v);
 
 export default function Salud({ datos, actividades, filtros }: PropsVista) {
   const dias = useMemo(() => diasSeguidos(datos.dias.filter((d) => enFechas(d.dia, filtros))), [datos, filtros]);
+  const [entreno, setEntreno] = useState<ClaveDeporte | 'todos'>('todos');
+  const deportes = useMemo(() => deportesDe(actividades), [actividades]);
+  const elegido = entreno !== 'todos' && deportes.includes(entreno) ? entreno : 'todos';
   const comparacion = useMemo(
-    () => comparaEntreno(dias, datos.dias, actividades, datos.actividades),
-    [actividades, datos, dias],
+    () => comparaEntreno(dias, datos.dias, elegido === 'todos' ? actividades : actividades.filter((a) => a.deporte === elegido), datos.actividades),
+    [actividades, datos, dias, elegido],
   );
   if (dias.length === 0) return <Vacio>No hay datos de salud en el periodo elegido.</Vacio>;
-  const porSemana = dias.length > MAXIMO_NOCHES;
 
   return (
     <div className="rejilla">
-      <p className="nota ancho">
-        Aquí se aplican el año y las fechas. Los demás filtros solo cambian qué días cuentan como entreno en la
-        comparación.
-      </p>
       <div className="ancho">
-        <Panel titulo="Sueño por fases" nota={porSemana ? 'Media por noche de cada semana' : 'Cada barra es una noche'}>
-          <Sueno dias={dias} porSemana={porSemana} />
-        </Panel>
+        <Sueno dias={dias} actividades={datos.actividades} />
       </div>
       <Panel titulo="Pulso en reposo" nota="Puntos: cada día. Línea: media de 7 días">
         <Diaria titulo="Pulso en reposo" dias={dias} series={SERIES.pulso} escribe={enPpm} />
@@ -266,6 +193,16 @@ export default function Salud({ datos, actividades, filtros }: PropsVista) {
         <Panel
           titulo="Días con y sin entreno"
           nota="Son medias de tus datos: muestran si algo coincide, no que una cosa cause la otra. El sueño y la HRV son los de la noche siguiente."
+          control={
+            deportes.length > 1 && (
+              <Selector
+                etiqueta="Entreno"
+                valor={elegido}
+                opciones={[['todos', 'Cualquiera'], ...deportes.map((d) => [d, DEPORTES[d]] as const)]}
+                alCambiar={setEntreno}
+              />
+            )
+          }
         >
           <div className="desplazable" tabIndex={0} role="region" aria-label="Días con y sin entreno">
             <table>

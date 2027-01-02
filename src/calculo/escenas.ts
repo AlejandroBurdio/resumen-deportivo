@@ -116,9 +116,9 @@ export function titular(p: Papel): { titulo: string; texto: string } {
       if (kms) return { titulo: `${kms} ${p.clave === 'trail' ? 'corriendo por el monte' : 'de sendero'}`, texto: junta(veces(n, 'salida', 'salidas'), horas, subida === null ? null : `${con(subida, 'm')} de subida`) };
       break;
     case 'fuerza':
-      return { titulo: `${veces(n, 'entreno', 'entrenos')} de fuerza`, texto: 'Cada disco es un entreno y su grosor, lo que duró.' };
+      return { titulo: `${veces(n, 'entreno', 'entrenos')} de fuerza`, texto: 'Cada disco es un entreno. El grosor es lo que duró y el color, lo duro que fue.' };
     case 'hiit':
-      return { titulo: `${veces(n, 'sesión', 'sesiones')} de HIIT`, texto: 'Cada disco es una sesión y su grosor, lo que duró.' };
+      return { titulo: `${veces(n, 'sesión', 'sesiones')} de HIIT`, texto: 'Cada disco es una sesión. El grosor es lo que duró y el color, cómo fue.' };
   }
   return { titulo: `${p.nombre}, ${veces(n, 'vez', 'veces')}`, texto: junta(enDias.replace(/^e/, 'E'), horas, kms) };
 }

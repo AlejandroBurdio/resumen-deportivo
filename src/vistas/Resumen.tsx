@@ -26,7 +26,6 @@ import { Figura } from '../ui/Figura';
 import { sinMovimiento, useCuenta } from '../ui/movimiento';
 import { Leyenda, Marca } from '../ui/Piezas';
 import { Discos } from './escenas/Discos';
-import { Estudio } from './escenas/Estudio';
 import { Andar, Deporte } from './escenas/Salidas';
 import type { PropsVista } from './tipos';
 
@@ -193,10 +192,7 @@ export function Resumen({ datos, actividades, filtros, cliente }: PropsVista) {
         return (
           <div key={p.clave} data-acto={p.clave}>
             {esDeGimnasio(p.clave) ? (
-              <>
-                <Discos papel={p} quien={quien} />
-                <Estudio papel={p} maximo={pulsoMaximo} cliente={cliente} />
-              </>
+              <Discos papel={p} quien={quien} maximo={pulsoMaximo} cliente={cliente} />
             ) : p.clave === 'paseo' && typeof filtros.anio === 'number' ? (
               <Andar key={anio} papel={p} anio={anio} quien={quien} />
             ) : (

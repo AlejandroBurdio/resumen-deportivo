@@ -16,6 +16,11 @@ export const COLORES: Record<ClaveDeporte, string> = {
   otros: '#877e6d',
 };
 
+/** Los de los discos de competición, del más pesado al más ligero: aquí, del entreno más duro al más suave. */
+export const COLOR_TIPO = ['#b5172a', '#2257c4', '#f4bb10', '#3fa66b'] as const;
+/** Mientras no se ha leído el pulso, o si no lo hay. */
+export const SIN_TIPO = '#efe9dc';
+
 /** El del año entero, que no es de ningún deporte. */
 export const FONDO_ANIO = '#c9d6dc';
 

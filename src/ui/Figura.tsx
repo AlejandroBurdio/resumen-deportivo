@@ -33,17 +33,19 @@ interface PropsEscenario {
   clave?: string;
   /** Recibe lo arrastrado, en anchos del lienzo. Sin esto, arrastrar gira la figura. */
   alArrastrar?: (fraccion: number) => void;
+  /** Un toque sin arrastrar, en fracciones del lienzo. */
+  alTocar?: (x: number, y: number) => void;
 }
 
 /**
  * Lienzo en el que actúan las figuras. Solo trabaja mientras está a la vista.
  * Es un apoyo visual: lo que cuenta está siempre escrito al lado.
  */
-export function Escenario({ className = '', pinta, clave = '', alArrastrar }: PropsEscenario) {
+export function Escenario({ className = '', pinta, clave = '', alArrastrar, alTocar }: PropsEscenario) {
   const figuras = useFiguras();
   const { quietas } = useAjustes();
   const lienzo = useRef<HTMLCanvasElement>(null);
-  const estado = useRef({ t: 0, giro: 0, inercia: 0, x: 0, arrastra: false });
+  const estado = useRef({ t: 0, giro: 0, inercia: 0, x: 0, desde: [0, 0], arrastra: false });
   const [lista, setLista] = useState(false);
 
   const cuadro = useEffectEvent((dt: number) => {
@@ -119,7 +121,7 @@ export function Escenario({ className = '', pinta, clave = '', alArrastrar }: Pr
       aria-hidden="true"
       data-lista={lista}
       onPointerDown={(e) => {
-        Object.assign(estado.current, { arrastra: true, x: e.clientX });
+        Object.assign(estado.current, { arrastra: true, x: e.clientX, desde: [e.clientX, e.clientY] });
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
@@ -133,8 +135,13 @@ export function Escenario({ className = '', pinta, clave = '', alArrastrar }: Pr
           s.giro += s.inercia;
         }
       }}
-      onPointerUp={() => {
-        estado.current.arrastra = false;
+      onPointerUp={(e) => {
+        const s = estado.current;
+        s.arrastra = false;
+        const [x = 0, y = 0] = s.desde;
+        if (!alTocar || Math.hypot(e.clientX - x, e.clientY - y) > 6) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        alTocar((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
       }}
       onPointerCancel={() => {
         estado.current.arrastra = false;

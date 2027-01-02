@@ -96,8 +96,29 @@ describe('salud', () => {
         bateriaMaxima: 90,
         bateriaMinima: null,
         hrv: 48,
-        sueno: { profundo: 3600, ligero: 7200, rem: null, despierto: null, dormido: 10800, puntuacion: 81 },
+        sueno: { profundo: 3600, ligero: 7200, rem: null, despierto: null, dormido: 10800, puntuacion: 81, acostado: null, levantado: null, despertares: null, estres: null, respiracion: null },
       },
+    ]);
+  });
+
+  it('pasa las horas de sueño a la hora local de ese día, también al cambiar la hora', () => {
+    const s = new AcumuladorSalud();
+    const noche = (d: string, inicio: string, fin: string) => ({ calendarDate: d, deepSleepSeconds: 60, sleepStartTimestampGMT: inicio, sleepEndTimestampGMT: fin, awakeCount: 2 });
+    s.agregaSueno([
+      noche('2026-01-10', '2026-01-09T22:30:00.0', '2026-01-10T06:00:00.0'),
+      noche('2026-03-29', '2026-03-28T23:15:00.0', '2026-03-29T06:00:00.0'),
+      noche('2026-05-01', '2026-04-30T22:00:00.0', '2026-05-01T05:00:00.0'),
+    ]);
+    const dia = (d: string, gmt: string, finGmt: string, fin: string) => ({ calendarDate: d, wellnessStartTimeGmt: gmt, wellnessStartTimeLocal: `${d}T00:00:00.0`, wellnessEndTimeGmt: finGmt, wellnessEndTimeLocal: fin, totalSteps: 1 });
+    s.agregaResumenes([
+      dia('2026-01-10', '2026-01-09T23:00:00.0', '2026-01-10T23:00:00.0', '2026-01-11T00:00:00.0'),
+      dia('2026-03-29', '2026-03-28T23:00:00.0', '2026-03-29T22:00:00.0', '2026-03-30T00:00:00.0'),
+    ]);
+    expect(s.resultado().map((d) => [d.sueno?.acostado, d.sueno?.levantado, d.sueno?.despertares])).toEqual([
+      [-30, 420, 2],
+      [15, 480, 2],
+      // Sin el resumen de ese día no se inventa la hora.
+      [null, null, 2],
     ]);
   });
 

@@ -60,7 +60,7 @@ export class Exportacion {
     }
   }
 
-  async leeJson(ruta: string, alAvanzar?: (bytes: number) => void): Promise<unknown> {
+  private async leeJson(ruta: string, alAvanzar?: (bytes: number) => void): Promise<unknown> {
     const entrada = this.entradas.get(ruta);
     if (!entrada) throw new ErrorImportacion('El fichero no está en el ZIP.');
     if (entrada.uncompressedSize > MAXIMO_JSON) throw new ErrorImportacion('El fichero es demasiado grande.');
@@ -131,7 +131,6 @@ export class Exportacion {
       sexo,
       actividades,
       dias,
-      ficheros: ficheros.map(({ ruta, bytes, clase }) => ({ ruta, bytes, interpretado: clase !== null })),
       avisos: [...avisos, ...deActividades],
     };
   }

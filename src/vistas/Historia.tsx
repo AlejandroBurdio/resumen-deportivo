@@ -1,10 +1,14 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { Actividad } from '../datos/modelo';
+import { esDeGimnasio } from '../calculo/escenas';
+import { estudia, GUIAS, pulsoDeReferencia } from '../calculo/wod';
+import { usePulsos } from '../datos/pulsos';
 import { useRutas } from '../datos/rutas';
 import { enFechas } from '../estado/filtros';
 import { useFiguras } from '../figuras/carga';
 import { cambiaFiltros } from '../estado/ruta';
 import { num } from '../formato';
+import { COLOR_TIPO } from '../ui/colores';
 import { useAjustes } from '../ui/ajustes';
 import { descarga } from '../ui/descarga';
 import { sinMovimiento } from '../ui/movimiento';
@@ -176,6 +180,26 @@ export default function Historia({ datos, actividades, filtros, cliente, esDemo 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `rutas` es nueva en cada pintado; `hechas` indica si cambia
     [leyendoRutas, hechas, actividades],
   );
+  // Los discos, igual que en el resumen: del color de cómo fue cada entreno.
+  const maximo = useMemo(() => pulsoDeReferencia(datos.actividades), [datos]);
+  const entrenos = useMemo(() => actividades.filter((a) => esDeGimnasio(a.deporte)), [actividades]);
+  const conPulsos = elegidas.has('gimnasio') && filtros.anio !== 'todos' && maximo !== null;
+  const pulsos = usePulsos(cliente, entrenos, conPulsos);
+  const leyendoPulsos = conPulsos && pulsos.hechas < pulsos.total;
+  const discos = useMemo(
+    () =>
+      leyendoPulsos || maximo === null
+        ? new Map<string, string>()
+        : new Map(
+            pulsos.curvas.map(({ actividad, curva }) => [
+              actividad.id,
+              COLOR_TIPO[GUIAS[actividad.deporte === 'hiit' ? 'hiit' : 'fuerza'].tipoDe(estudia(curva, maximo))],
+            ]),
+          ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `curvas` es nueva en cada pintado; `hechas` indica si cambia
+    [leyendoPulsos, pulsos.hechas, entrenos, maximo],
+  );
+  const leyendo = leyendoRutas || leyendoPulsos;
   const guion = useMemo(
     () =>
       filtros.anio === 'todos'
@@ -188,9 +212,10 @@ export default function Historia({ datos, actividades, filtros, cliente, esDemo 
             nombre,
             esDemo,
             elegidas,
+            discos,
             elenco,
           }),
-    [actividades, datos, elegidas, elenco, esDemo, filtros, nombre, siluetas],
+    [actividades, datos, discos, elegidas, elenco, esDemo, filtros, nombre, siluetas],
   );
 
   useEffect(() => () => control.current?.abort(), []);
@@ -247,7 +272,7 @@ export default function Historia({ datos, actividades, filtros, cliente, esDemo 
         <Reproductor guion={guion} formato={formato} alMover={(t) => { instante.current = t; }} />
       )}
       <div className="historia-lado">
-        <Panel titulo="Hazlo tuyo" nota="El vídeo usa el año y los filtros de arriba: elige un deporte y hablará solo de él.">
+        <Panel titulo="Hazlo tuyo" nota="El vídeo cuenta el año entero. Elige arriba un deporte y hablará solo de él.">
           <fieldset className="opciones" disabled={creando}>
             <legend className="oculto">Opciones del vídeo</legend>
             <Segmentos etiqueta="Formato" valor={formato} opciones={FORMATOS} alCambiar={setFormato} />
@@ -280,6 +305,11 @@ export default function Historia({ datos, actividades, filtros, cliente, esDemo 
                 Leyendo recorridos: {num(hechas)} de {num(total)}
               </p>
             )}
+            {leyendoPulsos && (
+              <p className="nota" role="status">
+                Leyendo el pulso de tus entrenos: {num(pulsos.hechas)} de {num(pulsos.total)}
+              </p>
+            )}
             <p className="nota">
               Recorridos y Salud empiezan desactivados porque son más personales. Los récords no llevan el nombre de la
               actividad.
@@ -301,7 +331,7 @@ export default function Historia({ datos, actividades, filtros, cliente, esDemo 
                 type="button"
                 className="boton"
                 onClick={() => void crea()}
-                disabled={guion.escenas.length === 0 || leyendoRutas}
+                disabled={guion.escenas.length === 0 || leyendo}
               >
                 Descargar vídeo
               </button>

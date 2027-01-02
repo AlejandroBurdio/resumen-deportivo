@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { normalizaActividad } from '../datos/actividades';
 import type { Actividad } from '../datos/modelo';
-import { filtra, filtrosAnioAnterior, SIN_FILTROS } from './filtros';
-import { escribeRuta, leeRuta } from './ruta';
+import { acota, filtra, filtrosAnioAnterior, SIN_FILTROS } from './filtros';
+import { escribeRuta, FILTROS_DE, leeRuta } from './ruta';
 
 function actividad(dia: string, extra: Record<string, unknown> = {}): Actividad {
   const a = normalizaActividad({
@@ -56,6 +56,14 @@ describe('filtros', () => {
     expect(dias({ duracion: [61, null] })).toEqual([]);
     expect(dias({ pulso: [100, null] })).toEqual(['2026-03-01', '2026-04-01']);
     expect(dias({ texto: 'RIO vuelta' })).toEqual(['2026-04-01']);
+  });
+
+  it('en cada página cuentan solo los filtros que tienen sentido', () => {
+    const f = { ...SIN_FILTROS, anio: 2026, desde: '2026-03-01', deportes: ['fuerza', 'carrera'] as const, texto: 'rodaje' };
+    expect(acota(f, FILTROS_DE.salud, ['fuerza', 'carrera'])).toEqual({ ...SIN_FILTROS, anio: 2026, desde: '2026-03-01' });
+    expect(acota(f, FILTROS_DE.historia, ['fuerza', 'carrera'])).toMatchObject({ desde: null, deportes: ['fuerza', 'carrera'], texto: '' });
+    expect(acota(f, FILTROS_DE.rutas, ['carrera'])).toMatchObject({ deportes: ['carrera'] });
+    expect(acota(f, FILTROS_DE.actividades, ['fuerza', 'carrera'])).toEqual(f);
   });
 
   it('compara con el mismo periodo del año anterior', () => {

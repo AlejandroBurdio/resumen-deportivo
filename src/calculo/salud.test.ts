@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizaActividad } from '../datos/actividades';
 import type { DiaSalud } from '../datos/modelo';
-import { colecciones, columnasDe, principal, textoCelda } from './explorador';
-import { agrupaSueno, comparaEntreno, diasSeguidos, media7 } from './salud';
+import { agrupaSueno, comparaEntreno, diasSeguidos, eligeNoches, media7 } from './salud';
 
 const dia = (d: string, extra: Partial<DiaSalud> = {}): DiaSalud => ({
   dia: d,
@@ -16,7 +15,7 @@ const dia = (d: string, extra: Partial<DiaSalud> = {}): DiaSalud => ({
   sueno: null,
   ...extra,
 });
-const sueno = (profundo: number) => ({ profundo, ligero: 100, rem: null, despierto: 0, dormido: profundo + 100, puntuacion: null });
+const sueno = (profundo: number) => ({ profundo, ligero: 100, rem: null, despierto: 0, dormido: profundo + 100, puntuacion: null, acostado: null, levantado: null, despertares: null, estres: null, respiracion: null });
 
 describe('salud', () => {
   it('rellena los días que faltan con huecos, no con ceros', () => {
@@ -32,10 +31,22 @@ describe('salud', () => {
   it('agrupa el sueño por semanas de lunes a domingo e ignora las noches sin datos', () => {
     // 2026-01-04 es domingo.
     const dias = [dia('2026-01-03', { sueno: sueno(10) }), dia('2026-01-04', { sueno: sueno(30) }), dia('2026-01-05')];
-    expect(agrupaSueno(dias, true)).toMatchObject([
+    expect(agrupaSueno(dias, 'semana')).toMatchObject([
       { dia: '2025-12-29', noches: 2, profundo: 20, rem: null },
       { dia: '2026-01-05', noches: 0, profundo: null },
     ]);
+  });
+
+  it('agrupa por meses y separa las noches de fin de semana y las de después de entrenar', () => {
+    // 2026-01-31 es sábado: su noche es la del viernes.
+    const dias = ['2026-01-30', '2026-01-31', '2026-02-01', '2026-02-02'].map((d) => dia(d, { sueno: sueno(10) }));
+    expect(agrupaSueno(dias, 'mes').map((g) => [g.dia, g.noches])).toEqual([['2026-01-01', 2], ['2026-02-01', 2]]);
+    const entreno = normalizaActividad({ activityId: 9, startTimeLocal: '2026-02-01', activityType: 'running' });
+    const elige = (c: Parameters<typeof eligeNoches>[1]) => eligeNoches(dias, c, entreno ? [entreno] : []).map((d) => d.dia.slice(5));
+    expect(elige('finde')).toEqual(['01-31', '02-01']);
+    expect(elige('laborables')).toEqual(['01-30', '02-02']);
+    expect(elige('entreno')).toEqual(['02-02']);
+    expect(elige('descanso')).toHaveLength(3);
   });
 
   it('compara días con y sin entreno, con la noche siguiente para el sueño', () => {
@@ -54,28 +65,5 @@ describe('salud', () => {
     const r = comparaEntreno(dias, dias, [carrera], [carrera, bici]);
     expect(r.find((c) => c.clave === 'pasos')).toMatchObject({ con: { media: 100, dias: 1 }, sin: { media: 10, dias: 1 } });
     expect(r.find((c) => c.clave === 'dormido')).toMatchObject({ con: { media: 102, dias: 1 }, sin: { media: null, dias: 0 } });
-  });
-});
-
-describe('explorador', () => {
-  it('encuentra las listas a cualquier nivel y elige la principal', () => {
-    const c = colecciones([{ a: [{ x: 1 }, { x: 2, y: { z: [{ w: 1 }] } }] }]);
-    expect(c.map((e) => [e.camino, e.filas.length])).toEqual([['', 1], ['a', 2], ['a.y.z', 1]]);
-    expect(principal(c)?.camino).toBe('a');
-    expect(columnasDe(c[1]?.filas ?? [])).toEqual(['x', 'y']);
-  });
-
-  it('no elige el envoltorio aunque solo haya un registro', () => {
-    expect(principal(colecciones([{ lista: [{ x: 1 }] }]))?.camino).toBe('lista');
-    expect(principal(colecciones([{ x: 1, lista: [{ y: 1 }] }]))?.camino).toBe('');
-  });
-
-  it('admite cualquier JSON', () => {
-    expect(principal(colecciones({ a: 1 }))?.filas).toEqual([{ a: 1 }]);
-    expect(principal(colecciones([1, 'b']))?.filas).toEqual([{ valor: 1 }, { valor: 'b' }]);
-    expect(principal(colecciones('solo'))?.filas).toEqual([{ valor: 'solo' }]);
-    expect(principal(colecciones([]))).toBeUndefined();
-    expect(textoCelda(0)).toBe('0');
-    expect(textoCelda(null)).toBeNull();
   });
 });

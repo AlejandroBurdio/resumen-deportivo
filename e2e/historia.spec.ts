@@ -92,6 +92,8 @@ test('el vídeo se recorre, se personaliza y se descarga sin salir del navegador
 
 test('crear el vídeo se puede cancelar', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'depende del codificador de cada navegador');
+  // El botón espera a que se lea el pulso de los entrenos.
+  test.slow();
   await cargaDemo(page, '#/historia');
   await page.getByRole('button', { name: 'Descargar vídeo' }).click();
   await page.getByRole('button', { name: 'Cancelar' }).click();

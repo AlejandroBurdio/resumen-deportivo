@@ -13,6 +13,8 @@ export interface Disco {
 const RADIO = 0.46;
 const ALTO = 1.55;
 const TALLA = 0.5;
+/** Lo que queda de un disco que no es del tipo elegido. */
+const APAGADO = new V.Color('#f3eee4');
 
 /** Un año de entrenos como doce pilas de discos. */
 export class Pilas {
@@ -24,6 +26,10 @@ export class Pilas {
   private salto = 1;
   private desde = new V.Vector3();
   private mes = -1;
+  private readonly discos: V.Mesh[] = [];
+  private readonly pares: boolean[] = [];
+  private readonly materiales = new Map<string, V.MeshStandardMaterial>();
+  private readonly rayo = new V.Raycaster();
 
   constructor(private readonly teatro: Teatro, discos: readonly Disco[]) {
     ilumina(this.escena, teatro.env, 4.6);
@@ -37,21 +43,20 @@ export class Pilas {
     for (const d of discos) totales[d.mes] = (totales[d.mes] ?? 0) + d.duracion;
     const escala = ALTO / Math.max(1, ...totales);
     const acero = new V.MeshStandardMaterial({ color: '#d9dce2', metalness: 0.9, roughness: 0.3 });
-    const materiales = new Map<string, V.MeshStandardMaterial>();
     const perfil = [[0.07, -0.5], [0.94, -0.5], [1, -0.36], [1, 0.36], [0.94, 0.5], [0.07, 0.5]] as const;
     const disco = new V.LatheGeometry(perfil.map(([x, y]) => new V.Vector2(x * RADIO, y)), 48);
 
     for (let m = 0; m < 12; m++) {
       const [x, z] = [((m % 6) - 2.5) * 1.12, m < 6 ? -0.75 : 0.75];
       let y = 0;
-      for (const d of discos.filter((q) => q.mes === m)) {
+      let par = false;
+      for (const [i, d] of discos.entries()) {
+        if (d.mes !== m) continue;
         const grosor = Math.max(0.012, d.duracion * escala);
-        let material = materiales.get(d.color);
-        if (!material) {
-          material = new V.MeshStandardMaterial({ color: d.color, roughness: 0.6 });
-          materiales.set(d.color, material);
-        }
-        const o = new V.Mesh(disco, material);
+        par = !par;
+        this.pares[i] = par;
+        const o = new V.Mesh(disco, this.material(d.color, par, true));
+        this.discos[i] = o;
         o.scale.y = grosor * 0.94;
         o.position.set(x, y + grosor / 2, z);
         o.castShadow = o.receiveShadow = true;
@@ -65,6 +70,34 @@ export class Pilas {
       this.cimas.push(new V.Vector3(x, y, z));
       this.escena.add(this.letrero(NOMBRES_MES[m] ?? '', x, z + RADIO + 0.14));
     }
+  }
+
+  /** Dos tonos por turnos: así se cuentan los discos aunque sean iguales. */
+  private material(color: string, par: boolean, encendido: boolean): V.MeshStandardMaterial {
+    const clave = `${color}${par ? 1 : 0}${encendido ? 1 : 0}`;
+    let m = this.materiales.get(clave);
+    if (!m) {
+      m = new V.MeshStandardMaterial({ color, roughness: 0.6 });
+      m.color.offsetHSL(0, 0, par ? 0.025 : -0.025);
+      if (!encendido) Object.assign(m, { transparent: true, opacity: 0.55 }).color.lerp(APAGADO, 0.82);
+      this.materiales.set(clave, m);
+    }
+    return m;
+  }
+
+  /** Color de un disco, si es de los que se miran y si es el elegido, que sobresale de la pila. */
+  viste(i: number, color: string, encendido: boolean, elegido: boolean): void {
+    const o = this.discos[i];
+    if (!o) return;
+    o.material = this.material(color, this.pares[i] ?? false, encendido);
+    o.scale.x = o.scale.z = elegido ? 1.2 : 1;
+  }
+
+  /** Qué disco hay en un punto del lienzo, en fracciones. */
+  toca(x: number, y: number): number | null {
+    this.rayo.setFromCamera(new V.Vector2(x * 2 - 1, 1 - y * 2), this.camara);
+    const o = this.rayo.intersectObjects(this.discos, false)[0]?.object;
+    return o ? this.discos.findIndex((d) => d === o) : null;
   }
 
   private letrero(nombre: string, x: number, z: number): V.Mesh {

@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { BlobWriter, configure, TextReader, ZipWriter } from '@zip.js/zip.js';
 
 export const DEMO = 'dist/demo.zip';
-export const VISTAS = ['resumen', 'historia', 'graficas', 'records', 'actividades', 'rutas', 'salud', 'explorador'] as const;
+export const VISTAS = ['resumen', 'historia', 'graficas', 'records', 'actividades', 'rutas', 'salud'] as const;
 
 export async function cargaDemo(page: Page, ruta = ''): Promise<void> {
   await page.goto(ruta);

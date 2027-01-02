@@ -17,8 +17,6 @@ test('importar y recorrer todo no hace ninguna petición a otros dominios ni env
     await page.goto(`#/${vista}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
   }
-  await page.getByRole('button', { name: /user_profile/ }).click();
-  await expect(page.getByRole('cell', { name: 'Persona de ejemplo' })).toBeVisible();
   await abreFicha(page, 'Rodaje suave');
 
   const origen = new URL(page.url()).origin;
@@ -95,11 +93,7 @@ test('los textos del ZIP se muestran como texto, nunca como HTML', async ({ page
   await page.goto('#/actividades');
   await page.getByRole('link', { name: malicioso }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(malicioso);
-  await expect(page.getByRole('rowheader', { name: malicioso })).toBeVisible();
   await expect(page.getByText('no incluye el registro del reloj')).toBeVisible();
-  await page.goto('#/explorador');
-  await page.getByRole('button', { name: /summarizedActivities/ }).click();
-  await expect(page.getByRole('cell', { name: malicioso }).first()).toBeVisible();
   expect(await page.locator('main img, main b').count()).toBe(0);
   expect(await page.evaluate(() => 'atacado' in window)).toBe(false);
 });

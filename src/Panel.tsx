@@ -1,16 +1,18 @@
 import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import type { ClienteDatos } from './datos/cliente';
 import type { Datos } from './datos/modelo';
-import { aniosDe, anioPorDefecto, deportesDe, filtra } from './estado/filtros';
+import { movimientosDe } from './calculo/escenas';
+import { conRecorrido } from './datos/rutas';
+import { acota, aniosDe, anioPorDefecto, deportesDe, enFechas, filtra, type Grupo } from './estado/filtros';
 import { cargaFiguras } from './figuras/carga';
-import { escribeRuta, useRuta, VISTAS, type Vista } from './estado/ruta';
+import { escribeRuta, FILTROS_DE, useRuta, VISTAS, type Vista } from './estado/ruta';
+import { con, num } from './formato';
 import { Banda } from './ui/Banda';
 import { BarraFiltros } from './ui/BarraFiltros';
 import { Limite } from './ui/Limite';
 import { Vacio } from './ui/Piezas';
 import { cargaExportador } from './video/carga';
 import { Actividades } from './vistas/Actividades';
-import { Explorador } from './vistas/Explorador';
 import { Records } from './vistas/Records';
 import { Resumen } from './vistas/Resumen';
 
@@ -57,21 +59,28 @@ const BANDAS: Record<Exclude<Vista, 'resumen'>, string> = {
   actividades: 'andar',
   rutas: 'senderismo',
   salud: 'yoga',
-  explorador: 'otros',
 };
 
+const SIN_DETALLE: readonly Grupo[] = ['fechas', 'deportes'];
+
 export function Panel({ datos, cliente, esDemo }: { datos: Datos; cliente: ClienteDatos; esDemo: boolean }) {
-  const { vista, actividad: id, filtros: crudos, version } = useRuta();
+  const { vista, actividad: id, seccion, filtros: crudos, version } = useRuta();
   useEffect(precarga, []);
-  const { anios, deportes, defecto } = useMemo(
+  const { anios, defecto } = useMemo(
     () => ({
       anios: aniosDe(datos.actividades, datos.dias),
-      deportes: deportesDe(datos.actividades),
       defecto: anioPorDefecto(datos.actividades, datos.dias),
     }),
     [datos],
   );
-  const filtros = useMemo(() => ({ ...crudos, anio: crudos.anio ?? defecto }), [crudos, defecto]);
+  const enEjercicios = vista === 'actividades' && seccion === 'ejercicios';
+  const grupos = enEjercicios ? SIN_DETALLE : FILTROS_DE[vista];
+  // Solo los deportes que pueden salir en la página: la fuerza no tiene recorridos.
+  const deportes = useMemo(() => {
+    const { actividades: todas } = datos;
+    return deportesDe(vista === 'rutas' ? conRecorrido(todas) : enEjercicios ? todas.filter((a) => movimientosDe([a]).lista.length > 0) : todas);
+  }, [datos, enEjercicios, vista]);
+  const filtros = useMemo(() => acota({ ...crudos, anio: crudos.anio ?? defecto }, grupos, deportes), [crudos, defecto, deportes, grupos]);
   const actividades = useMemo(() => filtra(datos.actividades, filtros), [datos, filtros]);
   const abierta = id === null ? null : datos.actividades.find((a) => a.id === id);
   const props = { datos, actividades, filtros, cliente };
@@ -89,19 +98,13 @@ export function Panel({ datos, cliente, esDemo }: { datos: Datos; cliente: Clien
           version={version}
           anios={anios}
           deportes={deportes}
-          encontradas={actividades.length}
-          total={datos.actividades.length}
+          grupos={grupos}
+          estado={
+            vista === 'salud'
+              ? con(datos.dias.filter((d) => enFechas(d.dia, filtros)).length, 'días con datos')
+              : `${num(actividades.length)} de ${num(datos.actividades.length)} actividades`
+          }
         />
-      )}
-      {datos.avisos.length > 0 && (
-        <details className="avisos">
-          <summary>Avisos de la importación ({datos.avisos.length})</summary>
-          <ul>
-            {datos.avisos.map((a) => (
-              <li key={a}>{a}</li>
-            ))}
-          </ul>
-        </details>
       )}
       <main className={id === null && vista === 'resumen' ? undefined : 'pagina'}>
         <Limite key={id ?? vista}>
@@ -120,13 +123,22 @@ export function Panel({ datos, cliente, esDemo }: { datos: Datos; cliente: Clien
               {vista === 'graficas' && <Graficas {...props} />}
               {vista === 'actividades' && <Actividades {...props} />}
               {vista === 'salud' && <Salud {...props} />}
-              {vista === 'explorador' && <Explorador {...props} />}
               {vista === 'records' && <Records {...props} />}
             </>
           )}
         </Suspense>
         </Limite>
       </main>
+      {datos.avisos.length > 0 && (
+        <details className="avisos">
+          <summary>Avisos de la importación ({datos.avisos.length})</summary>
+          <ul>
+            {datos.avisos.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </details>
+      )}
     </>
   );
 }

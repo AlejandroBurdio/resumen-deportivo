@@ -31,6 +31,22 @@ export const SIN_FILTROS: Filtros = {
   texto: '',
 };
 
+/** Qué se puede acotar: fechas dentro del año, deportes o detalles de una actividad. */
+export type Grupo = 'fechas' | 'deportes' | 'detalle';
+
+/**
+ * Deja solo los filtros que tienen sentido donde se está. Los demás siguen en
+ * la URL y vuelven al entrar en una página que los use.
+ */
+export function acota<F extends Filtros>(f: F, grupos: readonly Grupo[], deportes: readonly ClaveDeporte[]): F {
+  return {
+    ...f,
+    ...(grupos.includes('fechas') ? {} : { desde: null, hasta: null }),
+    deportes: grupos.includes('deportes') ? f.deportes.filter((d) => deportes.includes(d)) : [],
+    ...(grupos.includes('detalle') ? {} : { distancia: SIN_RANGO, duracion: SIN_RANGO, pulso: SIN_RANGO, texto: '' }),
+  };
+}
+
 function leeRango(valor: string | null): Rango {
   const partes = /^(\d*\.?\d*)~(\d*\.?\d*)$/.exec(valor ?? '');
   const extremo = (t: string | undefined) => (t && Number.isFinite(Number(t)) ? Number(t) : null);

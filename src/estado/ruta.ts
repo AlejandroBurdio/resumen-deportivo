@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { escribeFiltros, leeFiltros, SIN_FILTROS, type Filtros } from './filtros';
+import { escribeFiltros, leeFiltros, SIN_FILTROS, type Filtros, type Grupo } from './filtros';
 
 export const VISTAS = {
   resumen: 'Resumen',
@@ -9,9 +9,19 @@ export const VISTAS = {
   actividades: 'Actividades',
   rutas: 'Rutas',
   salud: 'Salud',
-  explorador: 'Explorador',
 } as const;
 export type Vista = keyof typeof VISTAS;
+
+/** Los filtros de cada página, además del año. */
+export const FILTROS_DE: Record<Vista, readonly Grupo[]> = {
+  resumen: ['fechas'],
+  historia: ['deportes'],
+  graficas: ['fechas', 'deportes'],
+  records: ['fechas', 'deportes'],
+  actividades: ['fechas', 'deportes', 'detalle'],
+  rutas: ['fechas', 'deportes'],
+  salud: ['fechas'],
+};
 
 export interface Ruta {
   vista: Vista;
@@ -92,6 +102,16 @@ export function cambiaFiltros(cambio: Partial<Filtros>, repinta = false): void {
   });
 }
 
-export function limpiaFiltros(): void {
-  cambiaFiltros(SIN_FILTROS, true);
+/** Quita el año y los filtros de la página abierta. */
+export function limpiaFiltros(grupos: readonly Grupo[] = ['fechas', 'deportes', 'detalle']): void {
+  const { anio, desde, hasta, deportes, ...detalle } = SIN_FILTROS;
+  cambiaFiltros(
+    {
+      anio,
+      ...(grupos.includes('fechas') ? { desde, hasta } : {}),
+      ...(grupos.includes('deportes') ? { deportes } : {}),
+      ...(grupos.includes('detalle') ? detalle : {}),
+    },
+    true,
+  );
 }

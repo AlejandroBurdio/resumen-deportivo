@@ -17,7 +17,7 @@ import { DEPORTES, type ClaveDeporte } from '../datos/deportes';
 import { DIA_MS } from '../datos/fechas';
 import type { Actividad, DiaSalud } from '../datos/modelo';
 import type { Disco } from '../figuras/pilas';
-import { COLORES } from '../ui/colores';
+import { COLORES, SIN_TIPO } from '../ui/colores';
 import type { Quien, Reparto } from '../figuras/teatro';
 import { con, DIAS_SEMANA, diaMes, horasMinutos, NOMBRES_MES, num } from '../formato';
 
@@ -89,6 +89,8 @@ export interface Entrada {
   nombre: string;
   esDemo: boolean;
   elegidas: ReadonlySet<ClaveEscena>;
+  /** Color del disco de cada entreno según su pulso, por id. */
+  discos?: ReadonlyMap<string, string>;
   /** Quién sale: uno siempre o los dos por turnos. */
   elenco?: 'alternan' | Quien;
 }
@@ -122,7 +124,7 @@ function media(valores: readonly (number | null | undefined)[]): number | null {
 }
 
 /** Solo crea las escenas que tienen datos: nunca enseña un 0 inventado. */
-export function creaGuion({ anio, actividades, dias, siluetas, nombre, esDemo, elegidas, elenco = 'alternan' }: Entrada): Guion {
+export function creaGuion({ anio, actividades, dias, siluetas, nombre, esDemo, elegidas, discos = new Map(), elenco = 'alternan' }: Entrada): Guion {
   const horas = suma(actividades, 'horas');
   const km = suma(actividades, 'km');
   const desnivel = suma(actividades, 'desnivel');
@@ -159,7 +161,7 @@ export function creaGuion({ anio, actividades, dias, siluetas, nombre, esDemo, e
         titulo,
         texto,
         mes,
-        discos: p.actividades.map((a) => ({ mes: Number(a.dia.slice(5, 7)) - 1, duracion: a.duracion ?? 0, color: COLORES[p.deporte] })),
+        discos: p.actividades.map((a) => ({ mes: Number(a.dia.slice(5, 7)) - 1, duracion: a.duracion ?? 0, color: discos.size === 0 ? COLORES[p.deporte] : (discos.get(a.id) ?? SIN_TIPO) })),
         quien: quien(),
         relato: `${titulo}, apilados por meses. ${texto}`,
       },

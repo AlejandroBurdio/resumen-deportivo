@@ -34,8 +34,6 @@ async function atiende(p: Peticion, alProgresar: (progreso: Progreso) => void): 
       const detalle = await actual().leeFit(p.entrada, alProgresar);
       return detalle && curvaDe(detalle.muestras.t, detalle.muestras.pulso);
     }
-    case 'leeJson':
-      return actual().leeJson(p.entrada);
   }
 }
 

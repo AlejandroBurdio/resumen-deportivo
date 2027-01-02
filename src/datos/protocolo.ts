@@ -10,7 +10,6 @@ export interface Operaciones {
   leeRuta: { entrada: number; salida: Silueta | null };
   /** Pulso de un entreno, cada diez segundos. */
   leePulso: { entrada: number; salida: Curva | null };
-  leeJson: { entrada: string; salida: unknown };
 }
 export type Operacion = keyof Operaciones;
 

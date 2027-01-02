@@ -4,7 +4,7 @@ import type { Actividad } from '../datos/modelo';
 import { suaviza } from '../figuras/suaviza';
 import { horasPorDia, movimientosDe, papeles, titular } from './escenas';
 import { ejercicioDe, figuraDe, nombreTipo } from './reparto';
-import { curvaDe, estudia } from './wod';
+import { curvaDe, estudia, GUIAS } from './wod';
 
 let id = 0;
 function actividad(tipo: string, extra: Record<string, unknown> = {}): Actividad {
@@ -112,14 +112,22 @@ describe('estudio de los WODs', () => {
     const t = Array.from({ length: minutos * 60 }, (_, i) => i);
     const c = curvaDe(t, t.map((s) => pulso(s / 60)));
     if (!c) throw new Error('sin curva');
-    return estudia(c, MAXIMO).clase;
+    return estudia(c, MAXIMO);
   };
 
   it('distingue cómo sube y baja el pulso', () => {
-    expect(curva((m) => (m < 5 ? 110 : 172))).toBe('seguido');
-    expect(curva((m) => 150 + 24 * Math.sin((2 * Math.PI * m) / 3))).toBe('rondas');
-    expect(curva((m) => 118 + 16 * Math.sin((2 * Math.PI * m) / 3))).toBe('series');
-    expect(curva(() => 100)).toBe('suave');
+    expect(curva((m) => (m < 5 ? 110 : 172)).clase).toBe('seguido');
+    expect(curva((m) => 150 + 24 * Math.sin((2 * Math.PI * m) / 3)).clase).toBe('rondas');
+    expect(curva((m) => 118 + 16 * Math.sin((2 * Math.PI * m) / 3)).clase).toBe('series');
+    expect(curva(() => 100).clase).toBe('suave');
+  });
+
+  it('en fuerza separa los días por lo que sube el pulso, de más a menos duro', () => {
+    const tipo = (pulso: (minuto: number) => number) => GUIAS.fuerza.tipoDe(curva(pulso));
+    expect(tipo((m) => (m < 5 ? 110 : 165))).toBe(0);
+    expect(tipo((m) => (m < 10 ? 142 : 110))).toBe(1);
+    expect(tipo((m) => (m < 2 ? 142 : 110))).toBe(2);
+    expect(tipo(() => 110)).toBe(3);
   });
 
   it('no opina sin pulso suficiente', () => {

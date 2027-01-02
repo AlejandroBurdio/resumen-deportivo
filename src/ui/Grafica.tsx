@@ -1,5 +1,5 @@
 import { BarChart, HeatmapChart, LineChart, ScatterChart } from 'echarts/charts';
-import { AxisPointerComponent, GridComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
+import { AxisPointerComponent, DataZoomSliderComponent, GridComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
 import { init, use as registra, type EChartsCoreOption, type EChartsType } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -12,6 +12,7 @@ registra([
   LineChart,
   ScatterChart,
   AxisPointerComponent,
+  DataZoomSliderComponent,
   GridComponent,
   TooltipComponent,
   VisualMapComponent,
@@ -82,7 +83,9 @@ export function Grafica({ etiqueta, opcion, alto = 300, alCrear }: Props) {
   }, []);
 
   useEffect(() => {
-    const pinta = () =>
+    const pinta = () => {
+      // Un aviso abierto apunta a series que pueden dejar de existir.
+      grafica.current?.dispatchAction({ type: 'hideTip' });
       grafica.current?.setOption(
         {
           animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -96,6 +99,7 @@ export function Grafica({ etiqueta, opcion, alto = 300, alCrear }: Props) {
         // Conserva las series con el mismo id: al filtrar, las barras se transforman en vez de reaparecer.
         { replaceMerge: ['series', 'xAxis', 'yAxis', 'grid'] },
       );
+    };
     pinta();
     // El canvas no se repinta solo cuando termina de cargar la fuente.
     let vigente = true;

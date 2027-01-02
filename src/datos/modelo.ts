@@ -47,6 +47,14 @@ export interface Sueno {
   /** Tiempo dormido, sin contar el tiempo despierto. */
   dormido: number | null;
   puntuacion: number | null;
+  /** Hora local en minutos desde la medianoche en que empieza el día: −30 son las 23:30 de la víspera. */
+  acostado: number | null;
+  levantado: number | null;
+  despertares: number | null;
+  /** Estrés medio mientras se duerme, de 0 a 100. */
+  estres: number | null;
+  /** Respiraciones por minuto. */
+  respiracion: number | null;
 }
 
 export interface DiaSalud {
@@ -62,18 +70,11 @@ export interface DiaSalud {
   sueno: Sueno | null;
 }
 
-export interface FicheroJson {
-  ruta: string;
-  bytes: number;
-  interpretado: boolean;
-}
-
 export interface Datos {
   /** El que dice el perfil de Garmin; solo sirve para elegir la figura. */
   sexo: 'hombre' | 'mujer' | null;
   actividades: Actividad[];
   dias: DiaSalud[];
-  ficheros: FicheroJson[];
   avisos: string[];
 }
 

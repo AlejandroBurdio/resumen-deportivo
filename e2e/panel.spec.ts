@@ -4,31 +4,39 @@ import { readFileSync } from 'node:fs';
 import { abreFicha, actividad, cargaDemo, subeZip, VISTAS, zipCon } from './ayuda';
 
 test('los filtros actualizan todo, se guardan en la URL y se limpian', async ({ page }) => {
-  await cargaDemo(page);
+  await cargaDemo(page, '#/actividades');
   const estado = page.getByText(/^\d+ de \d+ actividades$/);
   const completo = await estado.textContent();
-  const total = page.locator('[data-metrica=actividades]');
-  const color = () => page.locator('.reloj .leyenda li', { hasText: 'Ciclismo' }).locator('.marca').evaluate((e) => getComputedStyle(e).backgroundColor);
+  const total = page.locator('tbody tr');
+  const color = () => page.getByRole('button', { name: 'Ciclismo', exact: true }).locator('.marca').evaluate((e) => getComputedStyle(e).backgroundColor);
   const antes = await color();
 
   await page.getByRole('button', { name: 'Más filtros' }).click();
   await page.getByRole('button', { name: 'Ciclismo', exact: true }).click();
   await page.getByRole('button', { name: 'Natación', exact: true }).click();
   await page.getByLabel('Distancia (km), mínimo').fill('40');
-  await expect(page).toHaveURL(/#\/resumen\?deporte=ciclismo%2Cnatacion&km=40%7E/);
+  await expect(page).toHaveURL(/#\/actividades\?deporte=ciclismo%2Cnatacion&km=40%7E/);
   await expect(estado).not.toHaveText(completo ?? '');
-  const filtradas = (await total.textContent())?.trim();
-  await expect(estado).toHaveText(new RegExp(`^${filtradas ?? 'x'} de`));
+  const filtradas = (await estado.textContent())?.split(' ')[0] ?? 'x';
+  await expect(total).toHaveCount(Number(filtradas));
   expect(await color()).toBe(antes);
 
   // La URL basta para recuperar los filtros en otra visita.
   await page.reload();
   await page.getByRole('button', { name: 'Ver demo' }).click();
-  await expect(total).toHaveText(filtradas ?? 'x');
+  await expect(total).toHaveCount(Number(filtradas));
   await expect(page.getByLabel('Distancia (km), mínimo')).toHaveValue('40');
 
+  // En Salud no pintan nada los deportes ni los kilómetros; al volver siguen puestos.
+  await page.getByRole('link', { name: 'Salud', exact: true }).click();
+  await expect(page.getByText(/^\d+ días con datos$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ciclismo', exact: true })).toBeHidden();
+  await expect(page.getByLabel('Distancia (km), mínimo')).toBeHidden();
+  await page.getByRole('link', { name: 'Rutas', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Ciclismo', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Fuerza', exact: true })).toBeHidden();
   await page.getByRole('link', { name: 'Actividades', exact: true }).click();
-  await expect(page.locator('tbody tr')).toHaveCount(Number(filtradas));
+  await expect(total).toHaveCount(Number(filtradas));
   await page.getByRole('button', { name: 'Limpiar' }).click();
   await expect(estado).toHaveText(completo ?? 'x');
   await expect(page.getByLabel('Distancia (km), mínimo')).toHaveValue('');
@@ -52,11 +60,28 @@ test('cada deporte tiene su escena y se maneja con teclado', async ({ page }) =>
   await expect(bici).not.toHaveAttribute('aria-valuetext', antes ?? 'x');
   await expect(bici).toHaveAttribute('aria-valuetext', /km$/);
 
-  // El estudio lee los FIT solo al acercarse.
-  const estudio = page.getByRole('region', { name: 'Cómo son tus HIIT, según tu pulso' });
-  await estudio.scrollIntoViewIfNeeded();
-  await expect(estudio.getByRole('status')).toHaveText(/^\d+ entrenos con pulso suficiente/, { timeout: 30_000 });
-  await expect(estudio.getByRole('img', { name: /^Pulso de/ })).toBeVisible();
+  // El pulso se lee al acercarse; después los discos tienen tipo y se pueden elegir.
+  const hiit = page.getByRole('region', { name: 'HIIT, mes a mes' });
+  await hiit.scrollIntoViewIfNeeded();
+  await expect(hiit.getByText(/^El tipo sale de tu pulso/)).toBeVisible({ timeout: 30_000 });
+  const tipos = hiit.getByRole('group', { name: 'Tipo de entreno' });
+  const tipo = tipos.getByRole('button').nth(1);
+  const cuantos = Number(/\d+$/.exec((await tipo.textContent()) ?? '')?.[0]);
+  await tipo.click();
+  await expect(tipo).toHaveAttribute('aria-pressed', 'true');
+  let suma = 0;
+  for (const mes of await hiit.getByRole('group', { name: 'Mes', exact: true }).getByRole('button').all()) {
+    await mes.click();
+    suma += await hiit.getByRole('group', { name: /^Entrenos de/ }).getByRole('button').count();
+  }
+  expect(suma).toBe(cuantos);
+  await tipos.getByRole('button', { name: /^Todos/ }).click();
+  await hiit.getByRole('button', { name: /^Feb ?rero$/ }).click();
+  const dia = hiit.getByRole('group', { name: 'Entrenos de febrero' }).getByRole('button').first();
+  await dia.focus();
+  await page.keyboard.press('Enter');
+  await expect(dia).toHaveAttribute('aria-pressed', 'true');
+  await expect(hiit.locator('.discos-ficha').getByRole('link')).toHaveAttribute('href', /#\/actividad\//);
 
   await page.getByRole('navigation', { name: 'Deportes del año' }).getByRole('button', { name: /^Natación/ }).click();
   await expect(page.getByRole('region', { name: 'Natación' })).toBeInViewport();
@@ -137,8 +162,7 @@ test('la ficha enseña recorrido, vueltas y un cursor sincronizado', async ({ pa
   await page.keyboard.press('End');
   await expect.poll(x).not.toBe(conRaton);
 
-  await page.getByLabel('Buscar un campo').fill('avgHr');
-  await expect(page.getByRole('region', { name: 'Campos originales' }).locator('tbody tr')).toHaveCount(1);
+  await expect(page.getByText('Campos originales')).toBeHidden();
 });
 
 test('una actividad sin GPS lo dice en vez de inventarlo', async ({ page }) => {
@@ -172,19 +196,6 @@ test('la tabla se ordena, se pagina y se exporta filtrada', async ({ page }) => 
   const estado = await page.getByText(/^\d+ de \d+ actividades$/).textContent();
   expect(lineas.length - 1).toBe(Number.parseInt(estado ?? '', 10));
   expect(lineas.slice(1).every((l) => l.includes(';Carrera;'))).toBe(true);
-});
-
-test('el explorador busca, ordena y muestra registros completos', async ({ page }) => {
-  await cargaDemo(page, '#/explorador');
-  await page.getByRole('button', { name: /UDSFile/ }).first().click();
-  await page.getByLabel('Buscar en los registros').fill('2026-02-14');
-  const estado = page.getByText(/^\d+ de \d+ registros$/);
-  await expect(estado).not.toHaveText('100 de 100 registros');
-  await page.getByRole('button', { name: 'calendarDate' }).click();
-  await page.getByRole('button', { name: /^Ver / }).first().click();
-  await expect(page.getByRole('dialog')).toContainText('"calendarDate"');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
 });
 
 for (const tema of ['light', 'dark'] as const) {
@@ -221,10 +232,6 @@ test.describe('móvil de 360 px', () => {
       await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
       expect(await desborde(), vista).toBeLessThanOrEqual(0);
     }
-    await page.getByRole('button', { name: /UDSFile/ }).first().tap();
-    await expect(page.getByLabel('Buscar en los registros')).toBeVisible();
-    expect(await desborde(), 'fichero del explorador').toBeLessThanOrEqual(0);
-
     await abreFicha(page, 'Rodaje suave');
     expect(await desborde(), 'ficha').toBeLessThanOrEqual(0);
     await page.goto('#/actividades');
@@ -244,4 +251,30 @@ test.describe('móvil de 360 px', () => {
     await page.touchscreen.tap(caja.x + caja.width * 0.86, caja.y + caja.height / 2);
     await expect(esfera).toHaveAttribute('aria-valuetext', /de (marzo|abril): /);
   });
+});
+
+test('el sueño se acota, se agrupa y cada barra se puede ver', async ({ page }) => {
+  await cargaDemo(page, '#/salud');
+  const sueno = page.getByRole('region', { name: 'Sueño', exact: true });
+  await expect(sueno).toContainText(/Media de \d+ noches/);
+  const todas = await sueno.getByText(/^Media de \d+ noches$/).textContent();
+  await sueno.getByLabel('Qué noches').selectOption('finde');
+  await expect(sueno.getByText(/^Media de \d+ noches$/)).not.toHaveText(todas ?? 'x');
+  await sueno.getByLabel('Qué noches').selectOption('todas');
+  await sueno.getByLabel('Qué ver').selectOption('horario');
+  await sueno.getByText('Meses', { exact: true }).click();
+
+  // Tocando una barra, y de ahí a sus noches.
+  const grafica = sueno.getByRole('img', { name: 'Horario del sueño por meses' });
+  await grafica.scrollIntoViewIfNeeded();
+  const caja = await grafica.boundingBox();
+  await grafica.click({ position: { x: (caja?.width ?? 0) * 0.45, y: 150 } });
+  await expect(sueno.locator('.sueno-detalle')).toContainText(/de 2026/);
+  await expect(sueno.locator('.sueno-detalle')).toContainText(/Te acuestas\d\d:\d\d/);
+  await sueno.getByRole('button', { name: 'Ver sus noches' }).click();
+  await expect(page).toHaveURL(/desde=2026-\d\d-01&hasta=2026/);
+  await sueno.getByRole('button', { name: 'Ver noche a noche' }).click();
+  await expect(sueno.locator('.sueno-detalle')).toContainText('Noche del');
+  await sueno.getByRole('button', { name: 'Anterior' }).click();
+  await expect(sueno.getByRole('button', { name: 'Siguiente' })).toBeEnabled();
 });

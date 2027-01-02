@@ -25,15 +25,14 @@ Proyecto independiente, no afiliado a Garmin.
 ## Qué incluye
 
 - **Resumen:** una escena por deporte, con alguien haciéndolo y tu año debajo para recorrerlo día a día. Lo que has andado se convierte en una sierra. Al final, una esfera con todos los días, los totales y la comparación con el año anterior.
-- **Fuerza y HIIT:** cada uno por separado, con los entrenos apilados por meses y un estudio de cómo son a partir del pulso.
+- **Fuerza y HIIT:** cada uno por separado, con un disco por entreno, apilados por meses. El color dice cómo fue según tu pulso; puedes ver solo un tipo o tocar un disco para ver ese entreno.
 - **Tu año:** un vídeo con esas mismas figuras que puedes ver, personalizar y descargar en vertical, cuadrado u horizontal, o guardar como imagen.
 - **Gráficas y récords:** evolución por meses y por días, total acumulado, reparto por deporte, horarios, progreso y logros.
 - **Rutas:** un mural con la forma de todos tus recorridos.
 - **Actividades:** tabla ordenable, exportación a CSV y ficha con recorrido, pulso, ritmo, altitud, zonas y vueltas. En «Ejercicios», los que reconoció el reloj, con alguien haciéndolos y los entrenos en los que salen.
-- **Salud:** sueño, pulso en reposo, estrés, Body Battery, HRV y pasos.
-- **Explorador:** todos los JSON del ZIP, también los que el panel no interpreta.
+- **Salud:** sueño, pulso en reposo, estrés, Body Battery, HRV y pasos. El sueño se puede ver por noches, semanas o meses, con fases, horario, puntuación y despertares, y separar las noches de fin de semana o las de después de entrenar.
 
-Los filtros de año, fechas, deporte, distancia, duración, pulso y texto están siempre a mano.
+Cada página tiene solo los filtros que le sirven: todas, el año; Resumen y Salud, también las fechas; Tu año, el deporte; Gráficas, Récords y Rutas, fechas y deporte; Actividades, además distancia, duración, pulso y texto.
 
 ## Desarrollo
 
@@ -80,7 +79,7 @@ Por defecto sale el chico o la chica según el sexo del perfil de Garmin (`user_
 
 ### Estudio de los entrenos de gimnasio
 
-Garmin no exporta si un entreno fue AMRAP, EMOM o por tiempo. `src/calculo/wod.ts` lo clasifica por la forma del pulso: de un tirón, por rondas, por series o suave. Es una lectura del pulso, no un dato del reloj, y la web lo dice.
+Garmin no exporta si un entreno fue AMRAP, EMOM o por tiempo. `src/calculo/wod.ts` clasifica los HIIT por la forma del pulso: de un tirón, por rondas, en series cortas o suave. En fuerza la forma casi siempre es la misma, así que los separa por lo que sube: muy duro, duro, medio o con calma. Es una lectura del pulso, no un dato del reloj, y la web lo dice.
 
 ### Vídeo
 

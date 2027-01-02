@@ -7,7 +7,6 @@ import type { ClienteDatos } from '../datos/cliente';
 import type { DetalleFit } from '../datos/fit';
 import type { Actividad } from '../datos/modelo';
 import { escribeRuta, useRuta } from '../estado/ruta';
-import { simplifica } from '../estado/filtros';
 import {
   con,
   escribeVelocidad,
@@ -312,39 +311,6 @@ function Vueltas({ detalle, actividad }: { detalle: DetalleFit; actividad: Activ
   );
 }
 
-function Originales({ actividad }: { actividad: Actividad }) {
-  const [busca, setBusca] = useState('');
-  const campos = Object.entries(actividad.original)
-    .map(([campo, valor]) => [campo, typeof valor === 'string' ? valor : JSON.stringify(valor)] as const)
-    .filter(([campo, valor]) => simplifica(`${campo} ${valor}`).includes(simplifica(busca)));
-  return (
-    <>
-      <label className="campo">
-        <span>Buscar un campo</span>
-        <input type="search" value={busca} onChange={(e) => { setBusca(e.target.value); }} />
-      </label>
-      <div className="desplazable originales" tabIndex={0} role="region" aria-label="Campos originales">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Campo</th>
-              <th scope="col">Valor</th>
-            </tr>
-          </thead>
-          <tbody>
-            {campos.map(([campo, valor]) => (
-              <tr key={campo}>
-                <th scope="row">{campo}</th>
-                <td>{valor}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
-  );
-}
-
 export default function Ficha({ actividad: a, cliente }: { actividad: Actividad; cliente: ClienteDatos }) {
   const { filtros } = useRuta();
   const { elenco } = useAjustes();
@@ -429,11 +395,6 @@ export default function Ficha({ actividad: a, cliente }: { actividad: Actividad;
             <Vueltas detalle={detalle} actividad={a} />
           </Panel>
         )}
-        <div className="ancho">
-          <Panel titulo="Campos originales" nota="Tal como vienen en la exportación, sin convertir unidades">
-            <Originales actividad={a} />
-          </Panel>
-        </div>
       </div>
     </article>
   );

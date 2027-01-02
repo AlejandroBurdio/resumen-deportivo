@@ -26,7 +26,6 @@ describe('importación de la demo', () => {
     expect(new Set(datos.actividades.map((a) => a.id)).size).toBe(datos.actividades.length);
     expect(datos.actividades.every((a) => a.dia.startsWith('2026-'))).toBe(true);
     expect(datos.dias).toHaveLength(365);
-    expect(datos.ficheros.some((f) => !f.interpretado)).toBe(true);
   });
 
   it('informa de un progreso creciente hasta el final', () => {

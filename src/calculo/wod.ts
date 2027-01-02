@@ -10,6 +10,7 @@ import type { Actividad } from '../datos/modelo';
 export const PASO_CURVA = 10;
 /** Parte del pulso máximo a partir de la cual se considera que se va fuerte. */
 export const FUERTE = 0.8;
+const MEDIO = 0.7;
 /** Pulsaciones que tiene que bajar y volver a subir para contar una ronda. */
 const ONDA = 12;
 
@@ -35,16 +36,20 @@ export function curvaDe(t: readonly number[], pulso: readonly (number | null)[])
   return curva;
 }
 
-export const CLASES = {
-  seguido: 'De un tirón',
-  rondas: 'Por rondas',
-  series: 'Series y descanso',
-  suave: 'Suaves',
-} as const;
-export type ClaseWod = keyof typeof CLASES;
+/** De más a menos duro: 0 es el más exigente. Cada uno tiene su color de disco. */
+export type Tipo = 0 | 1 | 2 | 3;
+
+interface DeTipo {
+  nombre: string;
+  explica: string;
+}
+interface Guia {
+  tipos: readonly [DeTipo, DeTipo, DeTipo, DeTipo];
+  tipoDe: (w: Wod) => Tipo;
+}
 
 export interface Wod {
-  clase: ClaseWod;
+  clase: 'seguido' | 'rondas' | 'series' | 'suave';
   /** Segundos por encima del 80 % del pulso máximo. */
   fuerte: number;
   /** El tramo fuerte más largo, en segundos, y dónde empieza dentro de la curva. */
@@ -52,6 +57,8 @@ export interface Wod {
   desde: number;
   /** Veces que el pulso baja y vuelve a subir. */
   ondas: number;
+  /** Parte del entreno por encima del 70 % del pulso máximo, entre 0 y 1. */
+  medio: number;
 }
 
 export function estudia(curva: Curva, maximo: number): Wod {
@@ -100,10 +107,39 @@ export function estudia(curva: Curva, maximo: number): Wod {
   }
   const minutos = (curva.length * PASO_CURVA) / 60;
   const seguidas = ondas / (minutos / 10) >= 1.2 && ondas >= 3;
-  const clase: ClaseWod =
+  const clase: Wod['clase'] =
     tramo * PASO_CURVA >= 360 ? 'seguido' : seguidas ? (fuerte * PASO_CURVA >= 180 ? 'rondas' : 'series') : fuerte * PASO_CURVA >= 180 ? 'rondas' : 'suave';
-  return { clase, fuerte: fuerte * PASO_CURVA, tramo: tramo * PASO_CURVA, desde: desde * PASO_CURVA, ondas };
+  const leidos = suave.filter((p) => p !== null);
+  const medio = leidos.filter((p) => p >= maximo * MEDIO).length / Math.max(1, leidos.length);
+  return { clase, medio, fuerte: fuerte * PASO_CURVA, tramo: tramo * PASO_CURVA, desde: desde * PASO_CURVA, ondas };
 }
+
+const CLASES: readonly Wod['clase'][] = ['seguido', 'rondas', 'series', 'suave'];
+
+/*
+ * En HIIT importa la forma del pulso. En fuerza casi siempre es la misma
+ * (levantar y descansar), así que lo que distingue un día de otro es cuánto sube.
+ */
+export const GUIAS: Record<'hiit' | 'fuerza', Guia> = {
+  hiit: {
+    tipos: [
+      { nombre: 'De un tirón', explica: 'Seis minutos o más sin bajar del 80 % de tu pulso máximo. Lo normal en un AMRAP o un WOD por tiempo.' },
+      { nombre: 'Por rondas', explica: 'El pulso sube fuerte, baja y vuelve a subir. Lo normal en un EMOM, un Tabata o rondas con descanso.' },
+      { nombre: 'Series cortas', explica: 'Sube y baja sin llegar arriba: esfuerzos cortos con descanso de sobra.' },
+      { nombre: 'Suave', explica: 'Casi sin cambios y lejos de tu máximo: técnica, movilidad o recuperación.' },
+    ],
+    tipoDe: (w) => CLASES.indexOf(w.clase) as Tipo,
+  },
+  fuerza: {
+    tipos: [
+      { nombre: 'Muy duro', explica: 'Tres minutos o más por encima del 80 % de tu pulso máximo: más parecido a un WOD que a levantar con calma.' },
+      { nombre: 'Duro', explica: 'Más de una décima parte del entreno por encima del 70 % de tu pulso máximo.' },
+      { nombre: 'Medio', explica: 'Alguna serie te subió por encima del 70 % de tu pulso máximo, pero poco rato.' },
+      { nombre: 'Con calma', explica: 'Nunca pasaste del 70 % de tu pulso máximo: series con buen descanso, técnica o accesorios.' },
+    ],
+    tipoDe: (w) => (w.fuerte >= 180 ? 0 : w.medio > 0.1 ? 1 : w.medio > 0 ? 2 : 3),
+  },
+};
 
 /** El pulso máximo de referencia: el más alto visto, sin fiarse de un pico suelto. */
 export function pulsoDeReferencia(actividades: readonly Actividad[]): number | null {

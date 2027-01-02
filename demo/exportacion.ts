@@ -66,7 +66,7 @@ export async function generaExportacion(anio = ANIO_DEMO, semilla = SEMILLA_DEMO
     json(`DI-Connect-Wellness/${tramo(i)}_${USUARIO.toString()}_healthStatusData.json`, t),
   );
 
-  // Ficheros que el panel no interpreta: solo aparecen en el explorador.
+  // El perfil, sin sexo: en la demo salen los dos atletas. Lo demás no se interpreta.
   json('DI-Connect-User/user_profile.json', { userName: 'demo', displayName: 'Persona de ejemplo', locale: 'es' });
   json('DI-Connect-Fitness/demo_gear.json', [
     { gearDTOS: [{ gearPk: 1, customMakeModel: 'Zapatillas de ejemplo', gearTypeName: 'Shoes' }] },

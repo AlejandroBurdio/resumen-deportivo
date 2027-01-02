@@ -1,5 +1,5 @@
 import { DIA_MS, diaDe, sumaDias } from '../datos/fechas';
-import type { Actividad, DiaSalud } from '../datos/modelo';
+import type { Actividad, DiaSalud, Sueno } from '../datos/modelo';
 
 const VACIO: Omit<DiaSalud, 'dia'> = {
   pasos: null,
@@ -42,32 +42,48 @@ export function media7(valores: readonly (number | null)[]): (number | null)[] {
   });
 }
 
-export interface GrupoSueno {
-  /** Primer día del grupo. */
+export type Agrupacion = 'noche' | 'semana' | 'mes';
+
+/** Lo que Garmin mide de cada noche; de varias, la media de las que tienen el dato. */
+export interface GrupoSueno extends Sueno {
+  /** Primer día del grupo. Cada noche lleva la fecha en que se despierta. */
   dia: string;
   noches: number;
-  profundo: number | null;
-  ligero: number | null;
-  rem: number | null;
-  despierto: number | null;
 }
 
-/** Fases por noche o, si hay demasiadas para distinguirlas, media por semana (de lunes a domingo). */
-export function agrupaSueno(dias: readonly DiaSalud[], porSemana: boolean): GrupoSueno[] {
-  const grupos = Map.groupBy(dias, (d) =>
-    porSemana ? sumaDias(d.dia, -((new Date(d.dia).getUTCDay() + 6) % 7)) : d.dia,
+const SUENO = ['profundo', 'ligero', 'rem', 'despierto', 'dormido', 'puntuacion', 'acostado', 'levantado', 'despertares', 'estres', 'respiracion'] as const;
+
+export function mediaSueno(dia: string, dias: readonly DiaSalud[]): GrupoSueno {
+  const noches = dias.flatMap((d) => (d.sueno ? [d.sueno] : []));
+  const medias = Object.fromEntries(SUENO.map((c) => [c, media(noches.map((n) => n[c]))])) as unknown as Sueno;
+  return { dia, noches: noches.length, ...medias };
+}
+
+/** Por noches, por semanas (de lunes a domingo) o por meses. */
+export function agrupaSueno(dias: readonly DiaSalud[], por: Agrupacion): GrupoSueno[] {
+  const grupos = Map.groupBy(dias, ({ dia }) =>
+    por === 'noche' ? dia : por === 'mes' ? `${dia.slice(0, 7)}-01` : sumaDias(dia, -((new Date(dia).getUTCDay() + 6) % 7)),
   );
-  return [...grupos].map(([dia, lista]) => {
-    const noches = lista.flatMap((d) => (d.sueno ? [d.sueno] : []));
-    const fase = (f: 'profundo' | 'ligero' | 'rem' | 'despierto') => media(noches.map((n) => n[f]));
-    return {
-      dia,
-      noches: noches.length,
-      profundo: fase('profundo'),
-      ligero: fase('ligero'),
-      rem: fase('rem'),
-      despierto: fase('despierto'),
-    };
+  return [...grupos].map(([dia, lista]) => mediaSueno(dia, lista));
+}
+
+export const NOCHES = {
+  todas: 'Todas',
+  laborables: 'De domingo a jueves',
+  finde: 'De viernes y sábado',
+  entreno: 'Tras entrenar',
+  descanso: 'Tras descansar',
+} as const;
+export type ClaveNoches = keyof typeof NOCHES;
+
+/** Las noches que se quieren mirar. La de un día de entreno es la que lleva la fecha del siguiente. */
+export function eligeNoches(dias: readonly DiaSalud[], cuales: ClaveNoches, actividades: readonly Actividad[]): DiaSalud[] {
+  if (cuales === 'todas') return [...dias];
+  const entrenados = new Set(actividades.map((a) => a.dia));
+  return dias.filter(({ dia }) => {
+    const finde = [0, 6].includes(new Date(dia).getUTCDay());
+    if (cuales === 'finde' || cuales === 'laborables') return finde === (cuales === 'finde');
+    return entrenados.has(sumaDias(dia, -1)) === (cuales === 'entreno');
   });
 }
 

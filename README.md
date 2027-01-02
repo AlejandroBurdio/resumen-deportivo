@@ -1,6 +1,6 @@
 # Resumen deportivo
 
-Panel interactivo con el resumen anual de tus datos de Garmin Connect. Arrastras el ZIP de «Exportar tus datos» y ves tus entrenos, tus récords y tu salud.
+El resumen anual de tus datos de Garmin Connect, contado por dos atletas en 3D que hacen cada deporte que has hecho tú. Arrastras el ZIP de «Exportar tus datos» y ves tus entrenos, tus récords y tu salud.
 
 **[Abrir el panel](https://alejandroburdio.github.io/resumen-deportivo/)**. Si aún no tienes tu exportación, pulsa «Ver demo».
 
@@ -11,7 +11,7 @@ Proyecto independiente, no afiliado a Garmin.
 - El ZIP se lee en tu navegador y nunca se sube. No hay servidor, cuentas, analítica ni cookies.
 - La política de seguridad de la página (`connect-src 'self'`) impide que el código, incluido el worker que lee tus datos, se conecte a otros dominios.
 - Los filtros se guardan en la parte de la URL que va detrás de `#`, que el navegador no envía al servidor. Ten en cuenta que, si compartes el enlace, compartes también el texto que hayas buscado.
-- Guardar los datos en el navegador es opcional y está desactivado. «Borrar mis datos» elimina lo guardado.
+- Guardar los datos en el navegador es opcional y está desactivado. «Borrar mis datos» elimina lo guardado. Aparte, se recuerdan el tema, quién sale en las escenas y si se mueve.
 - El recorrido se dibuja sin mapa de fondo, para no pedir a nadie los mapas de tu zona.
 - La web está alojada en GitHub Pages: GitHub recibe las visitas a la página, como cualquier alojamiento, pero no tus datos.
 
@@ -24,8 +24,9 @@ Proyecto independiente, no afiliado a Garmin.
 
 ## Qué incluye
 
-- **Resumen:** una esfera con todos los días del año que puedes tocar, filtrar por mes y ver avanzar; totales, racha y comparación con el año anterior.
-- **Tu año:** un vídeo animado que puedes ver, personalizar y descargar en vertical, cuadrado u horizontal, o guardar como imagen.
+- **Resumen:** una escena por deporte, con alguien haciéndolo y tu año debajo para recorrerlo día a día. Lo que has andado se convierte en una sierra. Al final, una esfera con todos los días, los totales y la comparación con el año anterior.
+- **CrossFit y fuerza:** los ejercicios que reconoció el reloj, los entrenos apilados por meses y un estudio de cada WOD a partir del pulso.
+- **Tu año:** un vídeo con esas mismas figuras que puedes ver, personalizar y descargar en vertical, cuadrado u horizontal, o guardar como imagen.
 - **Gráficas y récords:** evolución por meses y por días, total acumulado, reparto por deporte, horarios, progreso y logros.
 - **Rutas:** un mural con la forma de todos tus recorridos.
 - **Actividades:** tabla ordenable, exportación a CSV y ficha con recorrido, pulso, ritmo, altitud, zonas y vueltas.
@@ -60,6 +61,7 @@ Antes de la primera prueba de navegador, ejecuta `npx playwright install`.
 | --- | --- |
 | `src/datos/` | Lectura del ZIP y de los FIT, conversión de unidades y worker |
 | `src/calculo/` | Totales, récords, series y tablas, sin interfaz |
+| `src/figuras/` | Atletas en 3D, sus movimientos y los decorados |
 | `src/video/` | Guion, dibujo y exportación del vídeo |
 | `src/estado/` | Filtros y URL |
 | `src/ui/` y `src/vistas/` | Componentes y pantallas |
@@ -67,6 +69,16 @@ Antes de la primera prueba de navegador, ejecuta `npx playwright install`.
 | `tests/` y `e2e/` | Pruebas de integración y de navegador |
 
 La demo no está en el repositorio: se genera al compilar y pasa por el mismo parser que un ZIP real.
+
+### Figuras
+
+`src/figuras/teatro.ts` dibuja todas las escenas con un solo contexto WebGL y copia cada imagen al lienzo que la pide, sea una página o un fotograma del vídeo. Las figuras se descargan aparte; sin WebGL 2 la web funciona igual, sin ellas.
+
+`src/calculo/reparto.ts` decide qué movimiento sale con cada tipo de actividad y con cada ejercicio. Si no hay uno propio, sale el más parecido y se dice; si no se parece a ninguno, la figura mira el reloj. Para añadir un deporte basta con una línea ahí.
+
+### Estudio de los WODs
+
+Garmin no exporta si un entreno fue AMRAP, EMOM o por tiempo. `src/calculo/wod.ts` lo clasifica por la forma del pulso: de un tirón, por rondas, por series o suave. Es una lectura del pulso, no un dato del reloj, y la web lo dice.
 
 ### Vídeo
 
@@ -115,4 +127,6 @@ Los datos que alguien haya guardado en su navegador pertenecen a la dirección a
 
 El código de este repositorio no tiene todavía una licencia de uso.
 
-Librerías incluidas en la web: React (MIT), Apache ECharts (Apache 2.0), zip.js (BSD de 3 cláusulas), Dexie (Apache 2.0), Mediabunny (MPL 2.0) y la tipografía Archivo (OFL 1.1). Los ficheros FIT se leen con el [SDK de FIT para JavaScript](https://github.com/garmin/fit-javascript-sdk), sujeto a la licencia del protocolo FIT de Garmin, que no es de código abierto.
+Los atletas y parte de sus movimientos parten de los modelos de [Quaternius](https://quaternius.com) (CC0, dominio público), adaptados para esta web.
+
+Librerías incluidas en la web: React (MIT), three.js (MIT), Apache ECharts (Apache 2.0), zip.js (BSD de 3 cláusulas), Dexie (Apache 2.0), Mediabunny (MPL 2.0) y la tipografía Archivo (OFL 1.1). Los ficheros FIT se leen con el [SDK de FIT para JavaScript](https://github.com/garmin/fit-javascript-sdk), sujeto a la licencia del protocolo FIT de Garmin, que no es de código abierto.
